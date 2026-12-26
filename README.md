@@ -11,9 +11,12 @@
    If Android blocks them: *App info* > ⋮ > *Allow restricted settings*, then try again.
 3. In *App info* > *Battery*, allow background activity for both Bip 6 Companion and Zepp.
 4. In Zepp: *Profile* > *Settings* > *About*, tap the Zepp icon 7 times to turn on developer mode.
-5. In Bip 6 Companion press **Install Bip Nav** and **Install Bip Shutter**. If Zepp does not open, show
-   `QR-nav.png` and `QR-camera.png` on another screen and scan them with *Scan* in Zepp's developer mode.
+5. In Bip 6 Companion press **Install Bip Nav** and **Install Bip Shutter**. If Zepp does not open, use *Scan* in Zepp's
+   developer mode and pick `QR-nav.png`, then `QR-camera.png`, from the gallery (or scan them from another screen).
    Keep Bip 6 Companion open: it provides the files.
+
+The watch apps are *preview* builds, the only kind developer mode accepts. They are marked with a 2-day limit from the build
+time, so install them soon after building. If Zepp calls them expired, build again.
 
 ## Use
 

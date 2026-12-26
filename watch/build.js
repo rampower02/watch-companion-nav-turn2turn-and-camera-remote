@@ -1,5 +1,7 @@
 // Builds the two watch apps with Zepp's official compiler (@zeppos/zpm),
-// with the same options as "zeus build".  Usage: npm install && npm run build
+// with the same options as "zeus preview".
+// Zepp developer mode refuses production packages ("only preview packages are supported").
+// Usage: npm install && npm run build
 const fs = require('fs')
 const path = require('path')
 const JSZip = require('jszip')
@@ -11,7 +13,7 @@ async function build(app) {
   const dir = path.join(__dirname, app)
   fs.rmSync(path.join(dir, 'dist'), { recursive: true, force: true })
   const name = await start({
-    path: dir, buildMode: 'production', targets: [], sources: [], jsc: 'bin',
+    path: dir, buildMode: 'preview', targets: [], sources: [], jsc: 'bin',
     png2vg: true, resize: true, prune: true, compress: true, ip: false,
     'build-in-tmp': true, legacyZpkName: false,
   })

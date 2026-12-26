@@ -4,7 +4,7 @@
     "appId": 20871,
     "appName": "Bip Nav",
     "appType": "app",
-    "version": { "code": 2, "name": "1.1.0" },
+    "version": { "code": 3, "name": "1.1.1" },
     "icon": "icon.png",
     "vender": "personal",
     "description": "Google Maps directions on your watch"
