@@ -21,19 +21,22 @@ class Api implements LocalServer.Handler {
         }
         if (!authorized) return new LocalServer.Response(403, "text/plain", new byte[0]);
         if (path.equals("/nav")) {
-            return json(NavState.INSTANCE.toJson(query.get("v"), query.get("icon"), MapsListener.connected));
+            return json(NavState.INSTANCE.toJson(query.get("v"), query.get("icon"), MapsListener.access(context)));
         }
-        if (path.equals("/shoot")) return result(ShutterService.shoot());
-        if (path.equals("/open")) return result(ShutterService.openCamera());
-        if (path.equals("/flip")) return result(ShutterService.flip());
-        if (path.equals("/mode")) return result(ShutterService.mode("video".equals(query.get("to"))));
+        if (path.equals("/state")) return camera(ShutterService.state());
+        if (path.equals("/shoot")) return camera(ShutterService.shoot());
+        if (path.equals("/open")) return camera(ShutterService.openCamera());
+        if (path.equals("/flip")) return camera(ShutterService.flip());
+        if (path.equals("/mode")) return camera(ShutterService.mode("video".equals(query.get("to"))));
         return new LocalServer.Response(404, "text/plain", new byte[0]);
     }
 
-    private static LocalServer.Response result(String error) throws Exception {
+    private static LocalServer.Response camera(ShutterService.Reply r) throws Exception {
         JSONObject o = new JSONObject();
-        if (error == null) o.put("ok", true);
-        else o.put("err", error);
+        if (r.error == null) o.put("ok", true);
+        else o.put("err", r.error);
+        if (r.mode != null) o.put("mode", r.mode);
+        if (r.recording != null) o.put("recording", r.recording.booleanValue());
         return json(o);
     }
 

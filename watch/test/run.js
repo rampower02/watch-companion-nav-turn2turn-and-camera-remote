@@ -46,15 +46,28 @@ function load(app) {
 }
 const settle = () => new Promise((r) => setImmediate(r))
 const texts = (H) => H.widgets.filter((w) => w.type === 'TEXT').map((w) => w.o.text)
-async function tick(H) { const t = H.timers.pop(); H.timers.length = 0; if (t.fn) t.fn(); await settle() }
+const run = async (H, match) => {
+  const i = H.timers.findLastIndex((t) => t.fn && match(t.ms))
+  const [t] = [H.timers[i]]
+  const fn = t.fn
+  t.fn = null
+  fn(); await settle()
+}
+const tick = (H) => run(H, (ms) => ms !== 2500)
+const poll = (H) => run(H, (ms) => ms === 2500) // camera state check
 
 async function testNav(shots) {
   const { page, H } = load('nav')
   const icon = process.env.ICON ? JSON.parse(fs.readFileSync(process.env.ICON)) : { icon: '00001010', dim: '', iconId: 'a' }
-  H.reply = { v: 1, access: true, active: false }
+  H.reply = { v: 1, access: 'on', active: false }
   page.build(); await settle()
-  assert.match(texts(H)[1], /Start navigation/)
-  H.reply = { v: 2, access: true, active: true, dist: '200 m', text: 'Turn right onto Via Giuseppe Garibaldi', eta: '12 min · 3,4 km · 10:30', ...icon }
+  assert.match(texts(H)[1], /Start a route/)
+  for (const [r, title] of [[{ access: 'off' }, 'Setup'], [{ access: 'on', unread: true }, 'Problem']]) {
+    H.reply = { v: 9, active: false, ...r }; await tick(H)
+    assert.equal(texts(H)[0], title)
+    shots.push(['nav-' + title, H.widgets.map((w) => ({ ...w, o: { ...w.o } }))])
+  }
+  H.reply = { v: 2, access: 'on', active: true, dist: '200 m', text: 'Turn right onto Via Giuseppe Garibaldi', eta: '12 min · 3,4 km · 10:30', ...icon }
   await tick(H)
   assert.deepEqual(texts(H), ['200 m', H.reply.text, H.reply.eta])
   assert.deepEqual(H.buzz, ['notify'])
@@ -62,7 +75,7 @@ async function testNav(shots) {
   shots.push(['nav', H.widgets])
   H.reply = { v: 2, same: 1 }; await tick(H)
   assert.deepEqual(H.calls.at(-1).params, { v: 2, icon: icon.iconId })
-  const near = (v, dist) => ({ v, access: true, active: true, dist, text: 'Turn right onto Via Giuseppe Garibaldi', eta: 'x', iconId: icon.iconId })
+  const near = (v, dist) => ({ v, access: 'on', active: true, dist, text: 'Turn right onto Via Giuseppe Garibaldi', eta: 'x', iconId: icon.iconId })
   H.reply = near(3, '50 m'); await tick(H)
   H.reply = near(4, '30 m'); await tick(H)
   assert.deepEqual(H.buzz, ['notify', 'long']) // the near alert comes only once
@@ -70,7 +83,7 @@ async function testNav(shots) {
   H.reply = new Error('x'); await tick(H)
   assert.equal(texts(H)[0], '30 m')
   await tick(H)
-  assert.match(texts(H)[1], /not reachable/)
+  assert.match(texts(H)[1], /Bluetooth/)
   assert.equal(H.widgets[0].rects.length, 0)
   H.reply = { ...near(4, '20 m'), icon: icon.icon, dim: icon.dim }; await tick(H)
   assert.equal(H.calls.at(-1).params.v, 0) // asks for everything again after reconnecting
@@ -90,10 +103,10 @@ async function testVibration() {
   Date.now = () => now
   const go = async (dist, text, iconId) => {
     now += 1500
-    H.reply = { v: ++v, access: true, active: true, dist, text, eta: `${v} min`, iconId, icon: '00001010', dim: '' }
+    H.reply = { v: ++v, access: 'on', active: true, dist, text, eta: `${v} min`, iconId, icon: '00001010', dim: '' }
     await tick(H)
   }
-  H.reply = { v: 1, access: true, active: false }
+  H.reply = { v: 1, access: 'on', active: false }
   page.build(); await settle()
   for (let d = 500; d >= 10; d -= 10) await go(`${d} m`, 'Via Roma', 'right')
   assert.deepEqual(H.buzz, ['notify', 'long'])
@@ -146,6 +159,17 @@ async function testCamera(shots) {
   disc(); disc(); await settle()
   assert.equal(texts(H)[0], 'Cancelled')
   await click(open); assert.equal(last(), 'open')
+  // Camera reopened in its last mode, or changed on the phone: the watch follows.
+  H.reply = { ok: true, mode: 'video', recording: false }; await poll(H)
+  assert.equal(last(), 'state'); assert.equal(mode.o.text, 'Photo')
+  H.reply = { ok: true, mode: 'photo' }; await click(open)
+  assert.equal(mode.o.text, 'Video')
+  H.reply = { ok: true, mode: 'video', recording: true }; disc(); await tick(H); await tick(H); await tick(H)
+  assert.equal(texts(H)[0], 'Video saved') // it was already recording on the phone
+  H.reply = { err: 'no_service' }; await poll(H)
+  assert.equal(texts(H)[0], 'Setup: turn on Accessibility')
+  H.reply = { ok: true }; await poll(H)
+  assert.equal(texts(H)[0], 'Ready')
   page.onDestroy()
 }
 
@@ -172,7 +196,8 @@ async function render(shots, dir) {
 ;(async () => {
   const shots = []
   await testNav(shots)
-  const nav = shots[0][1].map((w) => ({ ...w, o: { ...w.o }, rects: w.rects })) 
+  const navShot = shots.find((x) => x[0] === 'nav')
+  const nav = navShot[1].map((w) => ({ ...w, o: { ...w.o }, rects: w.rects })) 
   await testVibration()
   await testCamera(shots)
   console.log('OK watch pages')
@@ -183,7 +208,7 @@ async function render(shots, dir) {
       for (const [hex, color] of [[i.dim, 0x5a5a5a], [i.icon, 0xffffff]])
         for (let k = 0; k < hex.length; k += 8) { const n = (o) => parseInt(hex.substr(k + o, 2), 16) * 2; nav[0].rects.push({ x1: n(0), y1: n(2), x2: n(0) + n(4), y2: n(2) + n(6), color }) }
     }
-    shots[0][1] = nav
+    navShot[1] = nav
     await render(shots, process.argv[2])
   }
 })().catch((e) => { console.error(e); process.exit(1) })

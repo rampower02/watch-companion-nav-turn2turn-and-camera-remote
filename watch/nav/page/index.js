@@ -24,14 +24,14 @@ const text = (y, h, size, color, style = text_style.NONE) =>
 const UNITS = { m: 1, km: 1000, mi: 1609, miglia: 1609, ft: 0.3048, piedi: 0.3048, yd: 0.9144, iarde: 0.9144 }
 
 // "200 m" -> 200, "1,2 km" -> 1200. Returns null when there is no distance.
-export function meters(dist) {
+function meters(dist) {
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*(km|mi|miglia|ft|piedi|yd|iarde|m)\.?\s*$/i.exec(dist || '')
   return m ? Number(m[1].replace(',', '.')) * UNITS[m[2].toLowerCase()] : null
 }
 
 // The instruction without anything that counts down (distances, durations, times),
 // so the updates Maps sends every few metres all give the same key.
-export function turnKey(text) {
+function turnKey(text) {
   return (text || '')
     .toLowerCase()
     .replace(/\d+(?:[.,]\d+)?\s*(?:km|mi|miles?|miglia|ft|feet|piedi|yd|yards?|iarde|metri|meters?|metres?|m|min|minuti|minutes?|h|hr|ore|ora|sec|s)(?![a-z\u00e0-\u00ff])/g, '')
@@ -45,10 +45,6 @@ Page(
     state: {},
 
     build() {
-      setStatusBarVisible(false)
-      setPageBrightTime({ brightTime: 2147483000 })
-      pauseDropWristScreenOff({ duration: 0 })
-
       this.alive = true
       this.version = 0
       this.iconId = ''
@@ -65,6 +61,10 @@ Page(
       this.eta = text(386, 40, 24, 0x7fd18b)
 
       this.message('Connecting...')
+
+      setStatusBarVisible(false)
+      setPageBrightTime({ brightTime: 2147483000 })
+      pauseDropWristScreenOff({ duration: 0 })
       this.poll()
     },
 
@@ -77,7 +77,7 @@ Page(
         })
         .catch(() => {
           if (!this.alive) return
-          if (++this.fails >= 2) this.stale('Phone not reachable')
+          if (++this.fails >= 2) this.stale('Check Bluetooth and the Zepp app', 'No link')
           this.next(RETRY_MS)
         })
     },
@@ -88,14 +88,16 @@ Page(
 
     handle(data) {
       if (!data || data.err) {
-        if (++this.fails >= 2) this.stale('Open Bip 6 Companion on your phone')
+        if (++this.fails >= 2) this.stale('Open Bip 6 Companion on your phone', 'Setup')
         return
       }
       this.fails = 0
       if (data.same) return
       this.version = data.v
-      if (!data.access) return this.message('Turn on notification access on your phone')
-      if (!data.active) return this.message('Start navigation in Google Maps')
+      if (data.access === 'off') return this.message('Turn on Notification access', 'Setup', 'in Bip 6 Companion')
+      if (data.access === 'wait') return this.message('Starting notification access...', 'Bip Nav', 'Stuck? Turn it off and on')
+      if (data.unread) return this.message('Google Maps format not recognised', 'Problem', 'Use Copy diagnostics')
+      if (!data.active) return this.message('Start a route in Google Maps', 'Bip Nav', 'Allow Maps notifications')
 
       this.dist.setProperty(prop.TEXT, data.dist || '')
       this.instr.setProperty(prop.TEXT, data.text || '')
@@ -154,19 +156,19 @@ Page(
     },
 
     // Shown when there is no navigation to display.
-    message(msg) {
+    message(msg, title = 'Bip Nav', hint = '') {
       this.clearIcon()
       this.lastKey = null
       this.lastMeters = null
-      this.dist.setProperty(prop.TEXT, 'Bip Nav')
+      this.dist.setProperty(prop.TEXT, title)
       this.instr.setProperty(prop.TEXT, msg)
-      this.eta.setProperty(prop.TEXT, '')
+      this.eta.setProperty(prop.TEXT, hint)
     },
 
     // Connection lost: do not leave old directions on screen.
-    stale(msg) {
+    stale(msg, title) {
       this.version = 0
-      this.message(msg)
+      this.message(msg, title)
     },
 
     onDestroy() {

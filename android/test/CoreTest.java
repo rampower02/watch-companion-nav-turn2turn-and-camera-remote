@@ -72,18 +72,32 @@ public class CoreTest {
         NavState s = new NavState();
         NavText a = NavText.parse("200 m", "Via Roma", "10:30");
         s.update(a, t);
-        JSONObject o = s.toJson("0", "", true);
+        JSONObject o = s.toJson("0", "", "on");
         eq(o.getBoolean("active"), true);
         eq(o.getString("icon"), t.bright);
         String v = String.valueOf(o.getLong("v"));
-        eq(s.toJson(v, t.id, true).has("same"), true);
+        eq(s.toJson(v, t.id, "on").has("same"), true);
         s.update(NavText.parse("150 m", "Via Roma", "10:30"), t);
-        o = s.toJson(v, t.id, true);
+        o = s.toJson(v, t.id, "on");
         eq(o.getString("dist"), "150 m");
         eq(o.has("icon"), false);
         s.clear();
-        eq(s.toJson(v, t.id, true).getBoolean("active"), false);
-        eq(s.toJson("0", "", false).getBoolean("access"), false);
+        eq(s.toJson(v, t.id, "on").getBoolean("active"), false);
+        eq(s.toJson("0", "", "off").getString("access"), "off");
+        s.unreadable();
+        eq(s.toJson("0", "", "on").getBoolean("unread"), true);
+        s.update(a, t);
+        eq(s.toJson("0", "", "on").has("unread"), false);
+
+        eq(CameraLabels.shutterMeaning("Stop recording"), "recording");
+        eq(CameraLabels.shutterMeaning("Avvia registrazione"), "video");
+        eq(CameraLabels.shutterMeaning("Take photo"), "photo");
+        eq(CameraLabels.shutterMeaning("Shutter"), null);
+        eq(CameraLabels.currentMode(false, true, null, 0, 1), "video");
+        eq(CameraLabels.currentMode(false, false, "recording", 0, 1), "video");
+        eq(CameraLabels.currentMode(false, false, null, 0.2f, 0.01f), "video");
+        eq(CameraLabels.currentMode(false, false, null, 0.2f, 0.4f), null);
+        eq(CameraLabels.currentMode(false, false, null, 1, 1), null);
 
         eq(CameraLabels.isCamera("com.oplus.camera"), true);
         eq(CameraLabels.isCamera("com.whatsapp"), false);

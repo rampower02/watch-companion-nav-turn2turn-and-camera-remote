@@ -11,6 +11,10 @@ const OUT = path.resolve(__dirname, '../android/assets')
 
 async function build(app) {
   const dir = path.join(__dirname, app)
+  // Page files run as scripts on the watch: an export crashes them before anything is drawn.
+  if (/^\s*export\b/m.test(fs.readFileSync(path.join(dir, 'page/index.js'), 'utf8'))) {
+    throw new Error(`${app}/page/index.js must not contain export`)
+  }
   fs.rmSync(path.join(dir, 'dist'), { recursive: true, force: true })
   const name = await start({
     path: dir, buildMode: 'preview', targets: [], sources: [], jsc: 'bin',

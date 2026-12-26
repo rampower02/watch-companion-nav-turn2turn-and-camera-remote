@@ -5,6 +5,7 @@ const BASE = 'http://127.0.0.1:29871'
 const HEADERS = { 'X-Bip-Key': 'bip6' }
 const PATHS = {
   shoot: '/shoot',
+  state: '/state',
   open: '/open',
   flip: '/flip',
   photo: '/mode?to=photo',

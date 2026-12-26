@@ -22,8 +22,9 @@ time, so install them soon after building. If Zepp calls them expired, build aga
 
 - **Navigation**: start the route in Google Maps, then open Bip Nav. The watch screen stays on while the app is open.
 - **Camera**: unlock the phone, open the camera (or tap "Open") and tap the circle. White is photo, red is video; in video, tap once to start and once to stop.
-- The watch cannot see which mode the phone is in. If you change mode on the phone, the watch label can be one step behind.
-- If a tap lands in the wrong place, adjust section 3 of Bip 6 Companion.
+- The watch checks the phone every few seconds and follows the camera mode when the camera app makes it readable.
+- Section 3 of Bip 6 Companion chooses which camera "Open" starts.
+- If a tap lands in the wrong place, adjust section 4 of Bip 6 Companion.
 - If something is wrong, press **Copy diagnostics** right after trying it. It contains the Maps notification texts and the names of the camera buttons.
 
 ## Privacy

@@ -4,12 +4,14 @@ import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_STRONG, VIBRATOR_SCENE_DURATION, VIBRATOR_SCENE_NOTIFICATION } from '@zos/sensor'
 
 const TIMERS = [0, 3, 10]
+const STATE_MS = 2500
 const WHITE = 0xffffff
 const RED = 0xe53935
 const ERRORS = {
-  companion: 'Open Bip 6 Companion',
-  no_service: 'Turn on Accessibility',
+  companion: 'Setup: open Bip 6 Companion',
+  no_service: 'Setup: turn on Accessibility',
   not_camera: 'Camera is not open',
+  check_phone: 'Check your phone',
   screen_off: 'Unlock your phone',
   failed: 'That did not work',
 }
@@ -29,7 +31,8 @@ Page(
       this.timerIndex = 0
       this.left = 0
       this.mode = 'photo'
-      this.recording = false // best guess: the phone does not report it
+      this.recording = false // corrected by the phone when it can tell
+      this.problem = null
       this.warned = false
       this.vibrator = new Vibrator()
 
@@ -52,7 +55,8 @@ Page(
       this.button(200, 262, 'Flip', () => this.command('flip', 'Flipping...', 'Camera flipped'))
       this.timerButton = this.button(45, 340, timerLabel(0), () => this.cycleTimer())
       this.button(200, 340, 'Open', () =>
-        this.command('open', 'Opening camera...', 'Ready', () => this.setMode('photo')))
+        this.command('open', 'Opening camera...', 'Ready'))
+      this.watchState()
     },
 
     button(x, y, label, onClick) {
@@ -72,8 +76,40 @@ Page(
       this.relabel(this.timerButton, 45, 340, timerLabel(TIMERS[this.timerIndex]))
     },
 
+    // Follows the phone: mode changed there, camera closed, or setup missing.
+    watchState() {
+      this.stateTimer = setTimeout(() => {
+        if (!this.alive) return
+        if (this.busy) return this.watchState()
+        this.request({ method: 'state' }, { timeout: 5000 })
+          .then((r) => this.alive && !this.busy && this.follow(r))
+          .catch(() => this.alive && !this.busy && this.showProblem('Phone not reachable'))
+          .then(() => this.alive && this.watchState())
+      }, STATE_MS)
+    },
+
+    follow(r) {
+      this.adopt(r)
+      this.showProblem(r && r.ok ? null : ERRORS[r && r.err] || ERRORS.failed)
+    },
+
+    // Only writes when something changes, so results like "Photo taken" stay visible.
+    showProblem(problem) {
+      if (problem === this.problem) return
+      this.problem = problem
+      this.say(problem || 'Ready')
+    },
+
+    // Mode and recording as seen on the phone; missing when it cannot tell.
+    adopt(r) {
+      if (!r) return
+      if (r.mode && r.mode !== this.mode) this.setMode(r.mode)
+      if (typeof r.recording === 'boolean') this.recording = r.recording
+    },
+
     // The button always names the mode it switches to; red means video.
     setMode(mode) {
+      if (mode === this.mode) return
       this.mode = mode
       this.recording = false
       this.relabel(this.modeButton, 45, 262, mode === 'photo' ? 'Video' : 'Photo')
@@ -129,13 +165,14 @@ Page(
     },
 
     shoot() {
-      if (this.mode === 'photo') {
-        this.say('Shooting...')
-        return this.send('shoot', 'Photo taken')
-      }
-      const starting = !this.recording
-      this.say(starting ? 'Starting...' : 'Stopping...')
-      this.send('shoot', starting ? 'Recording' : 'Video saved', () => (this.recording = starting))
+      this.say(this.mode === 'photo' ? 'Shooting...' : this.recording ? 'Stopping...' : 'Starting...')
+      // The reply describes the camera just before the tap, so the message is right
+      // even if the mode was changed on the phone.
+      this.send('shoot', () => {
+        if (this.mode === 'photo') return 'Photo taken'
+        this.recording = !this.recording
+        return this.recording ? 'Recording' : 'Video saved'
+      })
     },
 
     command(method, doing, okText, onOk) {
@@ -156,8 +193,11 @@ Page(
         .then((r) => {
           if (!this.alive) return
           const ok = r && r.ok
+          this.adopt(r)
           if (ok && onOk) onOk()
-          this.done(ok ? null : ERRORS[r && r.err] || ERRORS.failed, okText)
+          const done = ok && typeof okText === 'function' ? okText() : okText
+          this.problem = null
+          this.done(ok ? null : ERRORS[r && r.err] || ERRORS.failed, done)
         })
         .catch(() => this.done('Phone not reachable'))
     },
@@ -172,6 +212,7 @@ Page(
     onDestroy() {
       this.alive = false
       if (this.tickTimer) clearTimeout(this.tickTimer)
+      if (this.stateTimer) clearTimeout(this.stateTimer)
       if (this.vibrator) this.vibrator.stop()
       resetPageBrightTime()
     },

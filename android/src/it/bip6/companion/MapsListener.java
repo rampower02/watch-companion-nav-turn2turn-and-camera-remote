@@ -1,12 +1,14 @@
 package it.bip6.companion;
 
 import android.app.Notification;
+import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.view.View;
@@ -26,6 +28,15 @@ public class MapsListener extends NotificationListenerService {
     static volatile String diagnostics = "No navigation notification received yet.";
 
     private String navKey;
+
+    /** "off", "wait" or "on". If Android has not started the service, asks it to. */
+    static String access(Context c) {
+        if (connected) return "on";
+        String enabled = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+        if (enabled == null || !enabled.contains(c.getPackageName() + "/")) return "off";
+        requestRebind(new ComponentName(c, MapsListener.class));
+        return "wait";
+    }
 
     @Override
     public void onListenerConnected() {
@@ -86,8 +97,12 @@ public class MapsListener extends NotificationListenerService {
                 + "\nsubtitle=" + sub + "\nicon=" + (arrow != null) + "\nlayout=" + views.keySet()
                 + "\nextras=" + e.keySet() + "\n=> distance=[" + nav.distance + "] instruction=[" + nav.instruction
                 + "] arrival=[" + nav.eta + "] navigation=" + isNav;
-        if (!isNav || nav.isEmpty()) return;
+        if (!isNav) return;
         navKey = sbn.getKey();
+        if (nav.isEmpty()) {
+            NavState.INSTANCE.unreadable();
+            return;
+        }
         NavState.INSTANCE.update(nav, arrow == null ? ArrowIcon.EMPTY : rasterize(arrow));
     }
 

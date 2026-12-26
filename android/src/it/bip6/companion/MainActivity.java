@@ -1,16 +1,21 @@
 package it.bip6.companion;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
@@ -19,20 +24,25 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout list;
     private TextView status;
     private TextView diagnostics;
+    private Button cameraButton;
 
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
             LocalServer s = CompanionApp.server;
+            boolean ready = s.listening && MapsListener.connected && ShutterService.isConnected();
             status.setText(mark(s.listening) + " Link with Zepp" + (s.error == null ? "" : " (" + s.error + ")")
-                    + "\n" + mark(MapsListener.connected) + " Notification access (navigation)"
-                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera)");
+                    + "\n" + mark("on".equals(MapsListener.access(MainActivity.this))) + " Notification access (navigation)"
+                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera)"
+                    + (ready ? "\n\nEverything is ready." : "\n\nSetup needed: turn on the items marked ❌ in section 1."));
             diagnostics.setText(report());
             handler.postDelayed(this, 1000);
         }
@@ -67,13 +77,26 @@ public class MainActivity extends Activity {
         link("Notification access", new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         link("Accessibility", new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
 
+        body("Google Maps must be allowed to show notifications: Bip Nav reads the directions from there.");
+        link("Google Maps notifications", new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.maps"));
+
         heading("2. Install on the watch");
         body("If these buttons do not open Zepp, scan the two QR codes from Zepp's developer mode. "
                 + "Keep this app open while installing.");
         link("Install Bip Nav", install("nav"));
         link("Install Bip Shutter", install("camera"));
 
-        heading("3. Button positions");
+        heading("3. Camera app");
+        body("The camera that \"Open\" starts from the watch.");
+        cameraButton = button(cameraLabel(), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                chooseCamera();
+            }
+        });
+
+        heading("4. Button positions");
         body("Used only when a camera button is not recognised automatically. Percent of the screen.");
         slider("Shutter, left to right", "x", ShutterService.DEFAULT_X);
         slider("Shutter, top to bottom", "y", ShutterService.DEFAULT_Y);
@@ -108,6 +131,40 @@ public class MainActivity extends Activity {
         return new Intent(Intent.ACTION_VIEW, Uri.parse("zpkd1://127.0.0.1:" + LocalServer.PORT + "/" + app + ".zip"));
     }
 
+    private String cameraLabel() {
+        String pkg = ShutterService.chosenCamera(this);
+        if (pkg == null) return "Phone's default camera";
+        try {
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return pkg + " (not installed)";
+        }
+    }
+
+    private void chooseCamera() {
+        PackageManager pm = getPackageManager();
+        final List<String> packages = new ArrayList<String>();
+        List<CharSequence> names = new ArrayList<CharSequence>();
+        packages.add(null);
+        names.add("Phone's default camera");
+        for (ResolveInfo i : pm.queryIntentActivities(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), PackageManager.MATCH_ALL)) {
+            if (packages.contains(i.activityInfo.packageName)) continue;
+            packages.add(i.activityInfo.packageName);
+            names.add(i.activityInfo.applicationInfo.loadLabel(pm));
+        }
+        new AlertDialog.Builder(this).setTitle("Camera app")
+                .setSingleChoiceItems(names.toArray(new CharSequence[0]), packages.indexOf(ShutterService.chosenCamera(this)),
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                getSharedPreferences(ShutterService.PREFS, MODE_PRIVATE).edit()
+                                        .putString("camera", packages.get(which)).apply();
+                                cameraButton.setText(cameraLabel());
+                                dialog.dismiss();
+                            }
+                        }).show();
+    }
+
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
@@ -128,12 +185,13 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private void button(String label, View.OnClickListener l) {
+    private Button button(String label, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
         b.setOnClickListener(l);
         list.addView(b);
+        return b;
     }
 
     private void link(String label, final Intent intent) {
