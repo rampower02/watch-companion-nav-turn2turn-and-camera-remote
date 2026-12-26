@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bip 6 Companion</string>
+    <string name="maps_service">Bip 6: Maps directions</string>
+    <string name="shutter_service">Bip 6: camera remote</string>
+    <string name="shutter_description">Lets the Bip 6 press the shutter, flip and mode buttons. It acts only when you ask from the watch and only while a camera app is in front.</string>
+</resources>
