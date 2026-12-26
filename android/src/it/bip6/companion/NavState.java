@@ -12,6 +12,9 @@ class NavState {
     private boolean active;
     private boolean unread;
     private String access = "";
+    private String maps = "";
+    private int limit;
+    private boolean canStop;
     private NavText nav = new NavText("", "", "");
     private ArrowIcon icon = ArrowIcon.EMPTY;
 
@@ -40,19 +43,24 @@ class NavState {
     }
 
     /** currentAccess: "off", "wait" (allowed but not started yet) or "on". */
-    synchronized JSONObject toJson(String knownVersion, String knownIcon, String currentAccess) throws JSONException {
-        if (!access.equals(currentAccess)) {
+    synchronized JSONObject toJson(String knownVersion, String knownIcon, String currentAccess,
+            String mapsAllowed, int speedLimit, boolean stoppable) throws JSONException {
+        if (!access.equals(currentAccess) || !maps.equals(mapsAllowed) || limit != speedLimit || canStop != stoppable) {
             access = currentAccess;
+            maps = mapsAllowed;
+            limit = speedLimit;
+            canStop = stoppable;
             version++;
         }
         JSONObject o = new JSONObject();
         o.put("v", version);
         if (String.valueOf(version).equals(knownVersion)) return o.put("same", 1);
-        o.put("access", access);
+        o.put("access", access).put("maps", maps);
         o.put("active", active);
         if (unread) o.put("unread", true);
         if (!active) return o;
         o.put("dist", nav.distance).put("text", nav.instruction).put("eta", nav.eta).put("iconId", icon.id);
+        o.put("limit", limit).put("stop", canStop);
         if (!icon.id.equals(knownIcon)) o.put("icon", icon.bright).put("dim", icon.dim);
         return o;
     }

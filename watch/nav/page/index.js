@@ -1,5 +1,5 @@
 import { BasePage } from '@zeppos/zml/base-page'
-import { createWidget, widget, align, text_style, prop, setStatusBarVisible } from '@zos/ui'
+import { createWidget, widget, align, text_style, prop, getTextLayout, setStatusBarVisible } from '@zos/ui'
 import {
   setPageBrightTime,
   resetPageBrightTime,
@@ -11,15 +11,26 @@ import { Vibrator, VIBRATOR_SCENE_NOTIFICATION, VIBRATOR_SCENE_DURATION } from '
 const POLL_MS = 1500
 const RETRY_MS = 3000
 const NEAR_METERS = 60
+const CONFIRM_MS = 3500
 const MIN_BUZZ_GAP_MS = 8000
-const CELL = 2 // the arrow arrives as a 96x96 grid and is drawn at 192x192
-const ICON = { x: 99, y: 26, w: 192, h: 192 }
+const CELL = 2 // the arrow arrives as a 60x60 grid and is drawn at 120x120
+const ICON = { x: 135, y: 28, w: 120, h: 120 }
+const INSTR = { size: 30, w: 330, rows: 3 }
+const STOP = { x: 115, y: 386, w: 160, h: 48 }
+const GREEN = 0x7fd18b
+const RED = 0xff5a52
 
-const text = (y, h, size, color, style = text_style.NONE) =>
+const text = (y, h, size, color, extra) =>
   createWidget(widget.TEXT, {
     x: 30, y, w: 330, h, color, text_size: size, text: '',
-    align_h: align.CENTER_H, align_v: align.CENTER_V, text_style: style,
+    align_h: align.CENTER_H, align_v: align.CENTER_V, text_style: text_style.NONE, ...extra,
   })
+
+// At most three lines; anything longer ends with an ellipsis instead of being cut.
+function fit(msg) {
+  const r = getTextLayout(msg, { text_size: INSTR.size, text_width: INSTR.w, wrapped: 1, rows_max: INSTR.rows })
+  return r && r.text ? r.text : msg
+}
 
 const UNITS = { m: 1, km: 1000, mi: 1609, miglia: 1609, ft: 0.3048, piedi: 0.3048, yd: 0.9144, iarde: 0.9144 }
 
@@ -56,9 +67,22 @@ Page(
       this.vibrator = new Vibrator()
 
       this.canvas = createWidget(widget.CANVAS, ICON)
-      this.dist = text(222, 66, 56, 0xffffff)
-      this.instr = text(290, 92, 32, 0xffffff, text_style.WRAP)
-      this.eta = text(386, 40, 24, 0x7fd18b)
+      this.dist = text(152, 62, 52, 0xffffff)
+      this.instr = text(216, 126, INSTR.size, 0xffffff, { align_v: align.TOP, text_style: text_style.WRAP })
+      this.eta = text(346, 34, 23, GREEN)
+      this.hint = text(346, 68, 24, GREEN, { align_v: align.TOP, text_style: text_style.WRAP })
+      this.sign = [
+        createWidget(widget.CIRCLE, { center_x: 306, center_y: 90, radius: 38, color: 0xd8232a }),
+        createWidget(widget.CIRCLE, { center_x: 306, center_y: 90, radius: 30, color: 0xffffff }),
+        createWidget(widget.TEXT, {
+          x: 268, y: 66, w: 76, h: 48, color: 0x000000, text_size: 34, text: '',
+          align_h: align.CENTER_H, align_v: align.CENTER_V,
+        }),
+      ]
+      this.stopButton = createWidget(widget.BUTTON, {
+        ...STOP, radius: 24, text: 'Stop', text_size: 26, color: 0xffffff,
+        normal_color: 0x2b2b2b, press_color: 0x4a4a4a, click_func: () => this.stopNavigation(),
+      })
 
       this.message('Connecting...')
 
@@ -94,14 +118,21 @@ Page(
       this.fails = 0
       if (data.same) return
       this.version = data.v
-      if (data.access === 'off') return this.message('Turn on Notification access', 'Setup', 'in Bip 6 Companion')
+      if (data.access === 'off') return this.message('Turn on Notification access', 'Setup', 'in Bip 6 Companion', RED)
       if (data.access === 'wait') return this.message('Starting notification access...', 'Bip Nav', 'Stuck? Turn it off and on')
-      if (data.unread) return this.message('Google Maps format not recognised', 'Problem', 'Use Copy diagnostics')
-      if (!data.active) return this.message('Start a route in Google Maps', 'Bip Nav', 'Allow Maps notifications')
+      if (data.unread) return this.message('Google Maps format not recognised', 'Problem', 'Use Copy diagnostics', RED)
+      if (!data.active) {
+        return data.maps === 'off'
+          ? this.message('Start a route in Google Maps', 'Bip Nav', 'Must allow notifications from Maps', RED)
+          : this.message('Start a route in Google Maps', 'Bip Nav', 'Notifications from Maps allowed', GREEN)
+      }
 
       this.dist.setProperty(prop.TEXT, data.dist || '')
-      this.instr.setProperty(prop.TEXT, data.text || '')
+      this.instr.setProperty(prop.TEXT, fit(data.text || ''))
       this.eta.setProperty(prop.TEXT, data.eta || '')
+      this.hint.setProperty(prop.TEXT, '')
+      this.showSign(data.limit)
+      this.stopButton.setProperty(prop.VISIBLE, !!data.stop)
       const iconChanged = data.iconId !== this.iconId
       if (iconChanged) this.drawIcon(data)
       this.alertUser(data, iconChanged)
@@ -155,25 +186,58 @@ Page(
       this.iconId = data.iconId
     },
 
+    showSign(limit) {
+      this.sign[2].setProperty(prop.TEXT, limit ? String(limit) : '')
+      this.sign.forEach((w) => w.setProperty(prop.VISIBLE, !!limit))
+    },
+
+    // Two taps, so a brush of the sleeve does not end the route.
+    stopNavigation() {
+      clearTimeout(this.confirmTimer)
+      if (!this.confirming) {
+        this.labelStop(true)
+        this.confirmTimer = setTimeout(() => this.alive && this.labelStop(false), CONFIRM_MS)
+        return
+      }
+      this.labelStop(false)
+      this.eta.setProperty(prop.TEXT, 'Stopping...')
+      this.request({ method: 'stop' }, { timeout: 6000 })
+        .then((r) => this.alive && !(r && r.ok) && this.eta.setProperty(prop.TEXT, 'Could not stop it'))
+        .catch(() => this.alive && this.eta.setProperty(prop.TEXT, 'Phone not reachable'))
+    },
+
+    labelStop(confirming) {
+      this.confirming = confirming
+      this.stopButton.setProperty(prop.MORE, {
+        ...STOP, text: confirming ? 'Sure?' : 'Stop', color: confirming ? RED : 0xffffff,
+      })
+    },
+
     // Shown when there is no navigation to display.
-    message(msg, title = 'Bip Nav', hint = '') {
+    message(msg, title = 'Bip Nav', hint = '', color = GREEN) {
       this.clearIcon()
       this.lastKey = null
       this.lastMeters = null
+      clearTimeout(this.confirmTimer)
+      this.showSign(0)
+      this.labelStop(false)
+      this.stopButton.setProperty(prop.VISIBLE, false)
       this.dist.setProperty(prop.TEXT, title)
       this.instr.setProperty(prop.TEXT, msg)
-      this.eta.setProperty(prop.TEXT, hint)
+      this.eta.setProperty(prop.TEXT, '')
+      this.hint.setProperty(prop.MORE, { x: 30, y: 346, w: 330, h: 68, text: hint, color })
     },
 
     // Connection lost: do not leave old directions on screen.
     stale(msg, title) {
       this.version = 0
-      this.message(msg, title)
+      this.message(msg, title, '', RED)
     },
 
     onDestroy() {
       this.alive = false
       if (this.timer) clearTimeout(this.timer)
+      clearTimeout(this.confirmTimer)
       if (this.vibrator) this.vibrator.stop()
       resetPageBrightTime()
       resetDropWristScreenOff()

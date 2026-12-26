@@ -21,8 +21,11 @@ class Api implements LocalServer.Handler {
         }
         if (!authorized) return new LocalServer.Response(403, "text/plain", new byte[0]);
         if (path.equals("/nav")) {
-            return json(NavState.INSTANCE.toJson(query.get("v"), query.get("icon"), MapsListener.access(context)));
+            int limit = MapsListener.canStop() ? ShutterService.speedLimit() : 0;
+            return json(NavState.INSTANCE.toJson(query.get("v"), query.get("icon"), MapsListener.access(context),
+                    MapsListener.mapsAllowed(context), limit, MapsListener.canStop()));
         }
+        if (path.equals("/stop")) return camera(new ShutterService.Reply(MapsListener.stop(context), null, null));
         if (path.equals("/state")) return camera(ShutterService.state());
         if (path.equals("/shoot")) return camera(ShutterService.shoot());
         if (path.equals("/open")) return camera(ShutterService.openCamera());

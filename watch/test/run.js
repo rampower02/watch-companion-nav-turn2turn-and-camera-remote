@@ -8,14 +8,16 @@ const esbuild = require('esbuild')
 const stubs = {
   '@zos/ui': `
     export const widget = { TEXT:'TEXT', CANVAS:'CANVAS', CIRCLE:'CIRCLE', FILL_RECT:'FILL_RECT', BUTTON:'BUTTON' }
-    export const align = { CENTER_H:0, CENTER_V:0 }
+    export const align = { CENTER_H:0, CENTER_V:0, TOP:1 }
     export const text_style = { NONE:0, WRAP:1 }
-    export const prop = { TEXT:'text', MORE:'more' }
+    export const prop = { TEXT:'text', MORE:'more', VISIBLE:'visible' }
     export const event = { CLICK_UP:'up' }
+    // about 21 characters per line, like the real width at this size
+    export const getTextLayout = (t, o) => { const max = 21 * o.rows_max; return { text: t.length > max ? t.slice(0, max - 3) + '...' : t } }
     export const setStatusBarVisible = () => {}
     export const createWidget = (type, o) => {
       const w = { type, o: { ...o }, rects: [], on: {},
-        setProperty(p, v) { p === 'more' ? Object.assign(w.o, v) : (w.o[p] = v) },
+        setProperty(p, v) { if (p === 'visible') w.hidden = !v; else p === 'more' ? Object.assign(w.o, v) : (w.o[p] = v) },
         addEventListener(e, f) { w.on[e] = f }, clear() { w.rects = [] }, drawRect(r) { w.rects.push(r) } }
       globalThis.H.widgets.push(w); return w }`,
   '@zos/display': `const f = () => 0; export { f as setPageBrightTime, f as resetPageBrightTime, f as pauseDropWristScreenOff, f as resetDropWristScreenOff }`,
@@ -53,37 +55,55 @@ const run = async (H, match) => {
   t.fn = null
   fn(); await settle()
 }
-const tick = (H) => run(H, (ms) => ms !== 2500)
+const tick = (H) => run(H, (ms) => ms !== 2500 && ms !== 3500)
 const poll = (H) => run(H, (ms) => ms === 2500) // camera state check
 
 async function testNav(shots) {
   const { page, H } = load('nav')
   const icon = process.env.ICON ? JSON.parse(fs.readFileSync(process.env.ICON)) : { icon: '00001010', dim: '', iconId: 'a' }
-  H.reply = { v: 1, access: 'on', active: false }
+  const stop = () => H.widgets.find((w) => w.type === 'BUTTON')
+  const hint = () => H.widgets.filter((w) => w.type === 'TEXT')[3].o
+  const shot = (name) => shots.push([name, snap(H)])
+  H.reply = { v: 1, access: 'on', maps: 'on', active: false }
   page.build(); await settle()
   assert.match(texts(H)[1], /Start a route/)
+  assert.equal(hint().text, 'Notifications from Maps allowed'); assert.equal(hint().color, 0x7fd18b)
+  assert.ok(stop().hidden)
+  shot('nav-idle')
+  H.reply = { v: 8, access: 'on', maps: 'off', active: false }; await tick(H)
+  assert.equal(hint().text, 'Must allow notifications from Maps'); assert.equal(hint().color, 0xff5a52)
+  shot('nav-blocked')
   for (const [r, title] of [[{ access: 'off' }, 'Setup'], [{ access: 'on', unread: true }, 'Problem']]) {
     H.reply = { v: 9, active: false, ...r }; await tick(H)
     assert.equal(texts(H)[0], title)
-    shots.push(['nav-' + title, H.widgets.map((w) => ({ ...w, o: { ...w.o } }))])
   }
-  H.reply = { v: 2, access: 'on', active: true, dist: '200 m', text: 'Turn right onto Via Giuseppe Garibaldi', eta: '12 min · 3,4 km · 10:30', ...icon }
+  const long = 'Turn right onto Via Giuseppe Garibaldi towards the city centre and the railway station'
+  H.reply = { v: 2, access: 'on', active: true, stop: true, limit: 50, dist: '200 m', text: long, eta: '12 min · 3,4 km · 10:30', ...icon }
   await tick(H)
-  assert.deepEqual(texts(H), ['200 m', H.reply.text, H.reply.eta])
+  assert.equal(texts(H)[0], '200 m'); assert.match(texts(H)[1], /^Turn right.*\.\.\.$/); assert.equal(texts(H)[3], '')
+  assert.equal(texts(H)[4], '50')
   assert.deepEqual(H.buzz, ['notify'])
   assert.ok(H.widgets[0].rects.length > 0)
-  shots.push(['nav', H.widgets])
+  shot('nav')
   H.reply = { v: 2, same: 1 }; await tick(H)
   assert.deepEqual(H.calls.at(-1).params, { v: 2, icon: icon.iconId })
-  const near = (v, dist) => ({ v, access: 'on', active: true, dist, text: 'Turn right onto Via Giuseppe Garibaldi', eta: 'x', iconId: icon.iconId })
+  const near = (v, dist) => ({ v, access: 'on', active: true, stop: true, dist, text: long, eta: 'x', iconId: icon.iconId })
   H.reply = near(3, '50 m'); await tick(H)
+  assert.ok(H.widgets.filter((w) => w.type === 'CIRCLE').every((w) => w.hidden)) // limit gone: no old sign
   H.reply = near(4, '30 m'); await tick(H)
   assert.deepEqual(H.buzz, ['notify', 'long']) // the near alert comes only once
   assert.ok(H.widgets[0].rects.length > 0) // same arrow, not erased
+  // Stop: the first tap only asks, and the question expires.
+  const calls = () => H.calls.filter((c) => c.method === 'stop').length
+  stop().o.click_func(); assert.equal(stop().o.text, 'Sure?')
+  await run(H, (ms) => ms === 3500); assert.equal(stop().o.text, 'Stop'); assert.equal(calls(), 0)
+  H.reply = { err: 'no_stop' }
+  stop().o.click_func(); stop().o.click_func(); await settle()
+  assert.equal(calls(), 1); assert.equal(texts(H)[2], 'Could not stop it')
   H.reply = new Error('x'); await tick(H)
   assert.equal(texts(H)[0], '30 m')
   await tick(H)
-  assert.match(texts(H)[1], /Bluetooth/)
+  assert.match(texts(H)[1], /Bluetooth/); assert.ok(stop().hidden)
   assert.equal(H.widgets[0].rects.length, 0)
   H.reply = { ...near(4, '20 m'), icon: icon.icon, dim: icon.dim }; await tick(H)
   assert.equal(H.calls.at(-1).params.v, 0) // asks for everything again after reconnecting
@@ -93,7 +113,7 @@ async function testNav(shots) {
   page.onDestroy()
 }
 
-const snap = (H) => H.widgets.map((w) => ({ ...w, o: { ...w.o } }))
+const snap = (H) => H.widgets.map((w) => ({ ...w, o: { ...w.o }, rects: [...w.rects] }))
 
 // A whole drive: many small updates, few vibrations.
 async function testVibration() {
@@ -132,21 +152,23 @@ async function testCamera(shots) {
   page.build()
   shots.push(['camera', snap(H)])
   const disc = H.widgets.find((w) => w.type === 'FILL_RECT').on.up
-  const [mode, flip, timer, open] = H.widgets.filter((w) => w.type === 'BUTTON')
+  const [photo, video, flip, timer, open] = H.widgets.filter((w) => w.type === 'BUTTON')
   const click = async (b) => { b.o.click_func(); await settle() }
   const last = () => H.calls.at(-1).method
+  const green = () => [photo, video].filter((b) => b.o.color === 0x5fdc83).map((b) => b.o.text).join()
   H.reply = { ok: true }
   disc(); disc(); await settle()
   assert.deepEqual(H.calls.map((c) => c.method), ['shoot']) // double tap, one photo
-  assert.equal(texts(H)[0], 'Photo taken')
+  assert.equal(texts(H)[0], 'Shutter pressed') // mode not known yet
+  await click(photo); assert.equal(last(), 'photo'); assert.equal(green(), 'Photo')
+  disc(); await settle(); assert.equal(texts(H)[0], 'Photo taken')
   await click(flip); assert.equal(last(), 'flip')
-  H.reply = { err: 'not_camera' }; await click(mode)
-  assert.equal(texts(H)[0], 'Camera is not open')
-  assert.equal(mode.o.text, 'Video') // failed: still in photo mode
-  H.reply = { ok: true }; await click(mode)
-  assert.equal(last(), 'video'); assert.equal(mode.o.text, 'Photo')
-  await click(timer); assert.equal(timer.o.text, 'Timer 3s')
-  let n = H.calls.length
+  H.reply = { err: 'not_camera' }; await click(video)
+  assert.equal(texts(H)[0], 'Camera is not open'); assert.equal(green(), 'Photo')
+  H.reply = { ok: true }; await click(video)
+  assert.equal(last(), 'video'); assert.equal(green(), 'Video')
+  await click(timer); assert.equal(timer.o.text, '3 s')
+  const n = H.calls.length
   disc(); await tick(H); await tick(H)
   assert.equal(H.calls.length, n)
   shots.push(['camera-video-timer', snap(H)])
@@ -155,17 +177,19 @@ async function testCamera(shots) {
   await click(flip); assert.equal(H.calls.length, n + 1) // warns first while recording
   disc(); await settle() // stops at once, without the timer
   assert.equal(H.calls.length, n + 2); assert.equal(texts(H)[0], 'Video saved')
-  await click(mode); assert.equal(last(), 'photo')
+  await click(photo); assert.equal(last(), 'photo'); assert.equal(green(), 'Photo')
+  await click(photo); assert.equal(last(), 'photo') // pressing the current mode again is still sent
   disc(); disc(); await settle()
   assert.equal(texts(H)[0], 'Cancelled')
-  await click(open); assert.equal(last(), 'open')
-  // Camera reopened in its last mode, or changed on the phone: the watch follows.
+  // Camera closed, then reopened in its last mode: the watch follows.
+  H.reply = { err: 'not_camera' }; await poll(H)
+  assert.equal(last(), 'state'); assert.equal(green(), '')
   H.reply = { ok: true, mode: 'video', recording: false }; await poll(H)
-  assert.equal(last(), 'state'); assert.equal(mode.o.text, 'Photo')
+  assert.equal(green(), 'Video')
+  H.reply = { ok: true }; await poll(H)
+  assert.equal(green(), 'Video') // phone cannot tell: keep the last known mode
   H.reply = { ok: true, mode: 'photo' }; await click(open)
-  assert.equal(mode.o.text, 'Video')
-  H.reply = { ok: true, mode: 'video', recording: true }; disc(); await tick(H); await tick(H); await tick(H)
-  assert.equal(texts(H)[0], 'Video saved') // it was already recording on the phone
+  assert.equal(green(), 'Photo')
   H.reply = { err: 'no_service' }; await poll(H)
   assert.equal(texts(H)[0], 'Setup: turn on Accessibility')
   H.reply = { ok: true }; await poll(H)
@@ -179,13 +203,13 @@ async function render(shots, dir) {
   const browser = await chromium.launch()
   const tab = await browser.newPage({ viewport: { width: 390, height: 450 }, deviceScaleFactor: 2 })
   for (const [name, widgets] of shots) {
-    const html = widgets.map(({ type, o, rects }) => {
+    const html = widgets.filter((w) => !w.hidden).map(({ type, o, rects }) => {
       const box = `position:absolute;left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;`
       if (type === 'CIRCLE') return `<div style="position:absolute;left:${o.center_x - o.radius}px;top:${o.center_y - o.radius}px;width:${2 * o.radius}px;height:${2 * o.radius}px;border-radius:50%;background:${css(o.color)}"></div>`
       if (type === 'CANVAS') return `<svg style="${box}" shape-rendering="crispEdges">${rects.map((r) => `<rect x="${r.x1}" y="${r.y1}" width="${r.x2 - r.x1}" height="${r.y2 - r.y1}" fill="${css(r.color)}"/>`).join('')}</svg>`
       if (type === 'FILL_RECT') return ''
       const bg = type === 'BUTTON' ? `background:${css(o.normal_color)};border-radius:${o.radius}px;` : ''
-      return `<div style="${box}${bg}color:${css(o.color)};font-size:${o.text_size}px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2">${o.text}</div>`
+      return `<div style="${box}${bg}color:${css(o.color)};font-size:${o.text_size}px;overflow:hidden;display:flex;align-items:${o.align_v ? 'start' : 'center'};justify-content:center;text-align:center;line-height:1.2">${o.text}</div>`
     }).join('')
     await tab.setContent(`<body style="margin:0;background:#444"><div style="position:relative;width:390px;height:450px;background:#000;border-radius:86px;overflow:hidden;font-family:sans-serif">${html}</div>`)
     await tab.screenshot({ path: path.join(dir, name + '.png') })
@@ -196,19 +220,8 @@ async function render(shots, dir) {
 ;(async () => {
   const shots = []
   await testNav(shots)
-  const navShot = shots.find((x) => x[0] === 'nav')
-  const nav = navShot[1].map((w) => ({ ...w, o: { ...w.o }, rects: w.rects })) 
   await testVibration()
   await testCamera(shots)
   console.log('OK watch pages')
-  if (process.argv[2]) {
-    Object.assign(nav[1].o, { text: '200 m' }); Object.assign(nav[2].o, { text: 'Turn right onto Via Giuseppe Garibaldi' }); Object.assign(nav[3].o, { text: '12 min · 3,4 km · 10:30' })
-    if (process.env.ICON) {
-      const i = JSON.parse(fs.readFileSync(process.env.ICON)); nav[0].rects = []
-      for (const [hex, color] of [[i.dim, 0x5a5a5a], [i.icon, 0xffffff]])
-        for (let k = 0; k < hex.length; k += 8) { const n = (o) => parseInt(hex.substr(k + o, 2), 16) * 2; nav[0].rects.push({ x1: n(0), y1: n(2), x2: n(0) + n(4), y2: n(2) + n(6), color }) }
-    }
-    navShot[1] = nav
-    await render(shots, process.argv[2])
-  }
+  if (process.argv[2]) await render(shots, process.argv[2])
 })().catch((e) => { console.error(e); process.exit(1) })

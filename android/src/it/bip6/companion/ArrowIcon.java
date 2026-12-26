@@ -5,7 +5,7 @@ package it.bip6.companion;
  * hex "xxyywwhh" rectangles: light to send and simple to draw on the watch.
  */
 final class ArrowIcon {
-    static final int SIZE = 96;
+    static final int SIZE = 60;
     static final ArrowIcon EMPTY = new ArrowIcon("", "");
 
     final String bright;

@@ -21,6 +21,10 @@ public class CoreTest {
         eq(n.eta, eta);
     }
 
+    static java.util.Set<String> set(String... s) {
+        return new java.util.HashSet<String>(java.util.Arrays.asList(s));
+    }
+
     static void label(int what, String id, String text, String desc, boolean want) {
         eq(CameraLabels.matches(what, id, text, desc), want);
     }
@@ -52,13 +56,13 @@ public class CoreTest {
         int[] arrow = new int[n * n], disc = new int[n * n], two = new int[n * n];
         int expected = 0;
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
-            boolean head = y >= 8 && y < 48 && Math.abs(x - 60) <= (y - 8) * 0.7;
-            boolean stem = (y >= 48 && y < 64 && x >= 24 && x < 68) || (y >= 48 && y < 90 && x >= 24 && x < 40);
+            boolean head = y >= 5 && y < 30 && Math.abs(x - 38) <= (y - 5) * 0.7;
+            boolean stem = (y >= 30 && y < 40 && x >= 15 && x < 43) || (y >= 30 && y < 56 && x >= 15 && x < 25);
             boolean on = head || stem;
             if (on) expected++;
             arrow[y * n + x] = on ? 0xFFFFFFFF : 0;
             disc[y * n + x] = on ? 0xFFFFFFFF : 0xFF1A73E8;
-            two[y * n + x] = on ? 0xFFFFFFFF : (x >= 28 && x < 36 && y >= 10 && y < 48 ? 0xFF606060 : 0);
+            two[y * n + x] = on ? 0xFFFFFFFF : (x >= 17 && x < 23 && y >= 6 && y < 30 ? 0xFF606060 : 0);
         }
         eq(area(ArrowIcon.from(arrow).bright), expected);
         eq(ArrowIcon.from(disc).bright, ArrowIcon.from(arrow).bright);
@@ -72,32 +76,58 @@ public class CoreTest {
         NavState s = new NavState();
         NavText a = NavText.parse("200 m", "Via Roma", "10:30");
         s.update(a, t);
-        JSONObject o = s.toJson("0", "", "on");
+        JSONObject o = s.toJson("0", "", "on", "on", 0, true);
         eq(o.getBoolean("active"), true);
         eq(o.getString("icon"), t.bright);
         String v = String.valueOf(o.getLong("v"));
-        eq(s.toJson(v, t.id, "on").has("same"), true);
+        eq(s.toJson(v, t.id, "on", "on", 0, true).has("same"), true);
         s.update(NavText.parse("150 m", "Via Roma", "10:30"), t);
-        o = s.toJson(v, t.id, "on");
+        o = s.toJson(v, t.id, "on", "on", 0, true);
         eq(o.getString("dist"), "150 m");
         eq(o.has("icon"), false);
+        eq(o.getInt("limit"), 0);
+        eq(s.toJson(String.valueOf(o.getLong("v")), t.id, "on", "on", 50, true).getInt("limit"), 50);
         s.clear();
-        eq(s.toJson(v, t.id, "on").getBoolean("active"), false);
-        eq(s.toJson("0", "", "off").getString("access"), "off");
+        eq(s.toJson(v, t.id, "on", "on", 0, true).getBoolean("active"), false);
+        eq(s.toJson("0", "", "off", "on", 0, true).getString("access"), "off");
         s.unreadable();
-        eq(s.toJson("0", "", "on").getBoolean("unread"), true);
+        eq(s.toJson("0", "", "on", "on", 0, true).getBoolean("unread"), true);
         s.update(a, t);
-        eq(s.toJson("0", "", "on").has("unread"), false);
+        eq(s.toJson("0", "", "on", "on", 0, true).has("unread"), false);
 
-        eq(CameraLabels.shutterMeaning("Stop recording"), "recording");
-        eq(CameraLabels.shutterMeaning("Avvia registrazione"), "video");
-        eq(CameraLabels.shutterMeaning("Take photo"), "photo");
-        eq(CameraLabels.shutterMeaning("Shutter"), null);
-        eq(CameraLabels.currentMode(false, true, null, 0, 1), "video");
-        eq(CameraLabels.currentMode(false, false, "recording", 0, 1), "video");
-        eq(CameraLabels.currentMode(false, false, null, 0.2f, 0.01f), "video");
-        eq(CameraLabels.currentMode(false, false, null, 0.2f, 0.4f), null);
-        eq(CameraLabels.currentMode(false, false, null, 1, 1), null);
+        eq(CameraLabels.recording("Stop recording"), true);
+        eq(CameraLabels.recording("Avvia registrazione"), false);
+        eq(CameraLabels.recording("Shutter"), null);
+
+        // Mode memory: unlabelled controls, some of them changing on their own.
+        ModeMemory m = new ModeMemory(null, null);
+        eq(m.detect(set("a", "p1", "x")), null);
+        m.learn("photo", set("a", "p1", "p2", "x"));
+        eq(m.detect(set("a", "p1", "p2")), null);
+        m.learn("video", set("a", "v1", "x"));
+        eq(m.detect(set("a", "p1", "p2", "z")), "photo");
+        eq(m.detect(set("a", "v1", "z")), "video");
+        m.learn("photo", set("a", "p1", "p2", "y")); // "x" was not part of the mode
+        eq(m.detect(set("a", "v1", "y")), "video");
+        eq(m.detect(set("q")), null);
+        m = new ModeMemory(set("a", "p"), set("a", "p")); // wrong lesson: recovers
+        eq(m.detect(set("a", "p")), null);
+        m.learn("video", set("a", "v"));
+        m.learn("photo", set("a", "p"));
+        eq(m.detect(set("a", "v")), "video");
+        m = new ModeMemory(set("a", "p"), set("a")); // only one side has something special
+        eq(m.detect(set("a", "p")), "photo");
+        eq(m.detect(set("a")), "video");
+
+        eq(SpeedLimit.parse("", "", "Speed limit 50 km/h"), 50);
+        eq(SpeedLimit.parse("", "", "Velocità attuale 63, limite di velocità 50"), 50);
+        eq(SpeedLimit.parse("", "", "Limite di velocità: 130 km/h"), 130);
+        eq(SpeedLimit.parse("com.google.android.apps.maps:id/speed_limit_value", "70", ""), 70);
+        eq(SpeedLimit.parse("", "", "Current speed 63 km/h"), 0);
+        eq(SpeedLimit.parse("", "50", ""), 0);
+        eq(MapsListener.isExit("Esci dalla navigazione"), true);
+        eq(MapsListener.isExit("Exit navigation"), true);
+        eq(MapsListener.isExit("Mute"), false);
 
         eq(CameraLabels.isCamera("com.oplus.camera"), true);
         eq(CameraLabels.isCamera("com.whatsapp"), false);

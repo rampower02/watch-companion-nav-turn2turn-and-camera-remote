@@ -4,12 +4,8 @@ import { BaseSideService } from '@zeppos/zml/base-side'
 const BASE = 'http://127.0.0.1:29871'
 const HEADERS = { 'X-Bip-Key': 'bip6' }
 
-async function readNav({ v = 0, icon = '' }) {
-  const res = await fetch({
-    url: `${BASE}/nav?v=${v}&icon=${encodeURIComponent(icon)}`,
-    method: 'GET',
-    headers: HEADERS,
-  })
+async function get(path) {
+  const res = await fetch({ url: BASE + path, method: 'GET', headers: HEADERS })
   return typeof res.body === 'string' ? JSON.parse(res.body) : res.body
 }
 
@@ -19,8 +15,10 @@ AppSideService(
     onRun() {},
     onDestroy() {},
     onRequest(req, reply) {
-      if (req.method !== 'nav') return
-      readNav(req.params || {})
+      const { v = 0, icon = '' } = req.params || {}
+      const path = { nav: `/nav?v=${v}&icon=${encodeURIComponent(icon)}`, stop: '/stop' }[req.method]
+      if (!path) return
+      get(path)
         .then((data) => reply(null, data))
         .catch(() => reply(null, { err: 'companion' }))
     },

@@ -7,6 +7,10 @@ const TIMERS = [0, 3, 10]
 const STATE_MS = 2500
 const WHITE = 0xffffff
 const RED = 0xe53935
+const GREEN = 0x5fdc83
+const PHOTO = { x: 45, y: 262, w: 145, h: 66 }
+const VIDEO = { x: 200, y: 262, w: 145, h: 66 }
+const TIMER = { x: 147, y: 340, w: 96, h: 66 }
 const ERRORS = {
   companion: 'Setup: open Bip 6 Companion',
   no_service: 'Setup: turn on Accessibility',
@@ -17,7 +21,7 @@ const ERRORS = {
 }
 const DISC = { center_x: 195, center_y: 162, radius: 70 }
 
-const timerLabel = (s) => (s ? `Timer ${s}s` : 'Timer off')
+const timerLabel = (s) => (s ? `${s} s` : 'Timer')
 
 Page(
   BasePage({
@@ -30,7 +34,7 @@ Page(
       this.busy = false
       this.timerIndex = 0
       this.left = 0
-      this.mode = 'photo'
+      this.mode = null // unknown until chosen here or recognised on the phone
       this.recording = false // corrected by the phone when it can tell
       this.problem = null
       this.warned = false
@@ -51,29 +55,30 @@ Page(
       createWidget(widget.FILL_RECT, { x: 109, y: 76, w: 172, h: 172, radius: 86, color: 0, alpha: 0 })
         .addEventListener(event.CLICK_UP, () => this.press())
 
-      this.modeButton = this.button(45, 262, 'Video', () => this.switchMode())
-      this.button(200, 262, 'Flip', () => this.command('flip', 'Flipping...', 'Camera flipped'))
-      this.timerButton = this.button(45, 340, timerLabel(0), () => this.cycleTimer())
-      this.button(200, 340, 'Open', () =>
+      this.photoButton = this.button(PHOTO, 'Photo', () => this.switchMode('photo'))
+      this.videoButton = this.button(VIDEO, 'Video', () => this.switchMode('video'))
+      this.button({ x: 45, y: 340, w: 96, h: 66 }, 'Flip', () => this.command('flip', 'Flipping...', 'Camera flipped'))
+      this.timerButton = this.button(TIMER, timerLabel(0), () => this.cycleTimer())
+      this.button({ x: 249, y: 340, w: 96, h: 66 }, 'Open', () =>
         this.command('open', 'Opening camera...', 'Ready'))
       this.watchState()
     },
 
-    button(x, y, label, onClick) {
+    button(place, label, onClick) {
       return createWidget(widget.BUTTON, {
-        x, y, w: 145, h: 68, radius: 34, text: label, text_size: 26, color: WHITE,
+        ...place, radius: 33, text: label, text_size: 26, color: WHITE,
         normal_color: 0x2b2b2b, press_color: 0x4a4a4a, click_func: onClick,
       })
     },
 
-    relabel(button, x, y, label) {
-      button.setProperty(prop.MORE, { x, y, w: 145, h: 68, text: label })
+    relabel(button, place, label, color = WHITE) {
+      button.setProperty(prop.MORE, { ...place, text: label, color })
     },
 
     cycleTimer() {
       if (this.busy) return
       this.timerIndex = (this.timerIndex + 1) % TIMERS.length
-      this.relabel(this.timerButton, 45, 340, timerLabel(TIMERS[this.timerIndex]))
+      this.relabel(this.timerButton, TIMER, timerLabel(TIMERS[this.timerIndex]))
     },
 
     // Follows the phone: mode changed there, camera closed, or setup missing.
@@ -90,6 +95,8 @@ Page(
 
     follow(r) {
       this.adopt(r)
+      // Closed: it may come back in any mode.
+      if (r && r.err === 'not_camera') this.setMode(null)
       this.showProblem(r && r.ok ? null : ERRORS[r && r.err] || ERRORS.failed)
     },
 
@@ -107,17 +114,17 @@ Page(
       if (typeof r.recording === 'boolean') this.recording = r.recording
     },
 
-    // The button always names the mode it switches to; red means video.
+    // The current mode is green; both buttons always work, whatever the watch believes.
     setMode(mode) {
       if (mode === this.mode) return
       this.mode = mode
       this.recording = false
-      this.relabel(this.modeButton, 45, 262, mode === 'photo' ? 'Video' : 'Photo')
-      this.disc.setProperty(prop.MORE, { ...DISC, color: mode === 'photo' ? WHITE : RED })
+      this.relabel(this.photoButton, PHOTO, 'Photo', mode === 'photo' ? GREEN : WHITE)
+      this.relabel(this.videoButton, VIDEO, 'Video', mode === 'video' ? GREEN : WHITE)
+      this.disc.setProperty(prop.MORE, { ...DISC, color: mode === 'video' ? RED : WHITE })
     },
 
-    switchMode() {
-      const to = this.mode === 'photo' ? 'video' : 'photo'
+    switchMode(to) {
       this.command(to, 'Switching...', to === 'video' ? 'Video mode' : 'Photo mode', () => this.setMode(to))
     },
 
@@ -165,10 +172,11 @@ Page(
     },
 
     shoot() {
-      this.say(this.mode === 'photo' ? 'Shooting...' : this.recording ? 'Stopping...' : 'Starting...')
+      this.say(this.mode !== 'video' ? 'Shooting...' : this.recording ? 'Stopping...' : 'Starting...')
       // The reply describes the camera just before the tap, so the message is right
       // even if the mode was changed on the phone.
       this.send('shoot', () => {
+        if (!this.mode) return 'Shutter pressed'
         if (this.mode === 'photo') return 'Photo taken'
         this.recording = !this.recording
         return this.recording ? 'Recording' : 'Video saved'
@@ -189,7 +197,7 @@ Page(
     },
 
     send(method, okText, onOk) {
-      this.request({ method }, { timeout: 8000 })
+      this.request({ method }, { timeout: 12000 })
         .then((r) => {
           if (!this.alive) return
           const ok = r && r.ok

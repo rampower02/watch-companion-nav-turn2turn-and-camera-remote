@@ -38,10 +38,12 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             LocalServer s = CompanionApp.server;
-            boolean ready = s.listening && MapsListener.connected && ShutterService.isConnected();
+            boolean ready = s.listening && MapsListener.connected
+                    && "on".equals(MapsListener.mapsAllowed(MainActivity.this)) && ShutterService.isConnected();
             status.setText(mark(s.listening) + " Link with Zepp" + (s.error == null ? "" : " (" + s.error + ")")
                     + "\n" + mark("on".equals(MapsListener.access(MainActivity.this))) + " Notification access (navigation)"
-                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera)"
+                    + "\n" + mark("on".equals(MapsListener.mapsAllowed(MainActivity.this))) + " Google Maps notifications"
+                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera, speed limit)"
                     + (ready ? "\n\nEverything is ready." : "\n\nSetup needed: turn on the items marked ❌ in section 1."));
             diagnostics.setText(report());
             handler.postDelayed(this, 1000);
@@ -49,7 +51,9 @@ public class MainActivity extends Activity {
     };
 
     private static String report() {
-        return "NAVIGATION\n" + MapsListener.diagnostics + "\n\nCAMERA\n" + ShutterService.diagnostics;
+        return "NAVIGATION\n" + MapsListener.diagnostics + "\n\nSPEED LIMIT\n" + ShutterService.speedDiagnostics
+                + "\n\nCAMERA, LAST COMMAND\n" + ShutterService.commandDiagnostics
+                + "\n\nCAMERA NOW\n" + ShutterService.diagnostics;
     }
 
     private static String mark(boolean ok) {
@@ -102,6 +106,7 @@ public class MainActivity extends Activity {
         slider("Shutter, top to bottom", "y", ShutterService.DEFAULT_Y);
         slider("Flip, left to right", "flipX", ShutterService.DEFAULT_FLIP_X);
         slider("Flip, top to bottom", "flipY", ShutterService.DEFAULT_FLIP_Y);
+        slider("Photo / Video bar, top to bottom", "modeY", ShutterService.DEFAULT_MODE_Y);
 
         heading("Diagnostics");
         diagnostics = body("");

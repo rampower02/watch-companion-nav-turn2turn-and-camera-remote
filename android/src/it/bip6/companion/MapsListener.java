@@ -1,12 +1,16 @@
 package it.bip6.companion;
 
+import android.app.ActivityOptions;
 import android.app.Notification;
+import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
@@ -17,17 +21,19 @@ import android.widget.ImageView;
 import android.widget.RemoteViews;
 import android.widget.TextView;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /** Reads only the Google Maps navigation notification; ignores all others. */
 public class MapsListener extends NotificationListenerService {
-    private static final String MAPS = "com.google.android.apps.maps";
+    static final String MAPS = "com.google.android.apps.maps";
 
     static volatile boolean connected;
     /** Last notification read, to find out what is wrong if Google changes the format. */
     static volatile String diagnostics = "No navigation notification received yet.";
 
     private String navKey;
+    private static volatile Notification.Action exitAction;
 
     /** "off", "wait" or "on". If Android has not started the service, asks it to. */
     static String access(Context c) {
@@ -49,6 +55,7 @@ public class MapsListener extends NotificationListenerService {
     public void onListenerDisconnected() {
         connected = false;
         navKey = null;
+        exitAction = null;
         NavState.INSTANCE.clear();
     }
 
@@ -62,6 +69,7 @@ public class MapsListener extends NotificationListenerService {
     public void onNotificationRemoved(StatusBarNotification sbn) {
         if (sbn != null && sbn.getKey().equals(navKey)) {
             navKey = null;
+            exitAction = null;
             NavState.INSTANCE.clear();
         }
     }
@@ -95,15 +103,59 @@ public class MapsListener extends NotificationListenerService {
                 || !nav.distance.isEmpty() || sbn.getKey().equals(navKey);
         diagnostics = "category=" + n.category + "\nchannel=" + n.getChannelId() + "\ntitle=" + title + "\ntext=" + text
                 + "\nsubtitle=" + sub + "\nicon=" + (arrow != null) + "\nlayout=" + views.keySet()
-                + "\nextras=" + e.keySet() + "\n=> distance=[" + nav.distance + "] instruction=[" + nav.instruction
+                + "\nbuttons=" + titles(n.actions) + "\nextras=" + e.keySet() + "\n=> distance=[" + nav.distance + "] instruction=[" + nav.instruction
                 + "] arrival=[" + nav.eta + "] navigation=" + isNav;
         if (!isNav) return;
         navKey = sbn.getKey();
+        exitAction = findExit(n.actions);
         if (nav.isEmpty()) {
             NavState.INSTANCE.unreadable();
             return;
         }
         NavState.INSTANCE.update(nav, arrow == null ? ArrowIcon.EMPTY : rasterize(arrow));
+    }
+
+    static boolean canStop() {
+        return exitAction != null;
+    }
+
+    /** Presses the exit button of the Maps notification. Returns null or an error code. */
+    static String stop(Context c) {
+        Notification.Action a = exitAction;
+        if (a == null || a.actionIntent == null) return "no_stop";
+        try {
+            Bundle options = null;
+            if (Build.VERSION.SDK_INT >= 34) {
+                options = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
+            }
+            a.actionIntent.send(c, 0, null, null, null, null, options);
+            return null;
+        } catch (PendingIntent.CanceledException e) {
+            return "failed";
+        }
+    }
+
+    /** Whether Maps may show notifications: "on" or "off" ("on" before Android 13, where it cannot be read). */
+    static String mapsAllowed(Context c) {
+        return Build.VERSION.SDK_INT < 33 || c.getPackageManager().checkPermission(
+                "android.permission.POST_NOTIFICATIONS", MAPS) == PackageManager.PERMISSION_GRANTED ? "on" : "off";
+    }
+
+    private static Notification.Action findExit(Notification.Action[] actions) {
+        if (actions == null) return null;
+        for (Notification.Action a : actions) if (isExit(String.valueOf(a.title))) return a;
+        return actions.length == 1 ? actions[0] : null; // other languages: Maps has a single button
+    }
+
+    static boolean isExit(String title) {
+        return title.toLowerCase(Locale.ROOT).matches(".*\\b(exit|stop|end|quit|close|esci|termina|interrompi|fine|chiudi)\\b.*");
+    }
+
+    private static String titles(Notification.Action[] actions) {
+        StringBuilder s = new StringBuilder();
+        if (actions != null) for (Notification.Action a : actions) s.append('[').append(a.title).append(']');
+        return s.toString();
     }
 
     private static CharSequence first(Map<String, CharSequence> views, String... names) {

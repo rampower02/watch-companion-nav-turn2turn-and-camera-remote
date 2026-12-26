@@ -42,23 +42,11 @@ final class CameraLabels {
         }
     }
 
-    /** What the shutter label says: "photo", "video", "recording" or null. */
-    static String shutterMeaning(String description) {
+    /** Whether the shutter label says a recording is running; null when it does not say. */
+    static Boolean recording(String description) {
         String d = description.toLowerCase(Locale.ROOT).trim();
-        if (startsWithAny(d, "stop", "interrompi", "arresta", "termina")) return "recording";
-        if (hasAny(d, "record", "registra", "video")) return "video";
-        if (hasAny(d, "photo", "picture", "foto")) return "photo";
-        return null;
-    }
-
-    /**
-     * Current mode, or null when it cannot be told. Offsets: distance of each mode name from the middle of
-     * the screen as a fraction of its width (camera apps centre the current one), or 1 to ignore it.
-     */
-    static String currentMode(boolean photoSelected, boolean videoSelected, String shutter, float photoOffset, float videoOffset) {
-        if (photoSelected != videoSelected) return photoSelected ? "photo" : "video";
-        if (shutter != null) return shutter.equals("recording") ? "video" : shutter;
-        if (Math.min(photoOffset, videoOffset) < 0.08f) return photoOffset < videoOffset ? "photo" : "video";
+        if (startsWithAny(d, "stop", "interrompi", "arresta", "termina")) return true;
+        if (hasAny(d, "record", "registra")) return false;
         return null;
     }
 

@@ -15,15 +15,21 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Presses camera buttons, only when the watch asks and only inside a camera app. */
+/** Presses camera buttons when the watch asks, only inside a camera app, and reads the speed limit from Google Maps. */
 public class ShutterService extends AccessibilityService {
     static final String PREFS = "shutter";
     static final int DEFAULT_X = 50, DEFAULT_Y = 82; // percent of the screen
     static final int DEFAULT_FLIP_X = 83, DEFAULT_FLIP_Y = 82;
 
+    static final int DEFAULT_MODE_Y = 73; // height of the Photo / Video bar
+
+    static volatile String commandDiagnostics = "";
+    static volatile String speedDiagnostics = "Google Maps has not been on screen yet.";
     static volatile String diagnostics = "No camera command received yet.";
 
     private static volatile ShutterService instance;
@@ -71,26 +77,15 @@ public class ShutterService extends AccessibilityService {
     /** What is on the camera screen right now. */
     private static class Screen {
         final Rect[] buttons = new Rect[4];
-        final boolean[] selected = new boolean[4];
-        String shutter;
-        int width;
-
-        private float offset(int what) {
-            return !centredModes || buttons[what] == null ? 1 : Math.abs(buttons[what].exactCenterX() / width - 0.5f);
-        }
-
-        String mode() {
-            return CameraLabels.currentMode(selected[CameraLabels.PHOTO], selected[CameraLabels.VIDEO], shutter,
-                    offset(CameraLabels.PHOTO), offset(CameraLabels.VIDEO));
-        }
+        final Set<String> features = new HashSet<String>();
+        String pkg;
+        String mode;
+        Boolean recording;
 
         Reply reply(String error) {
-            return new Reply(error, mode(), shutter == null ? null : Boolean.valueOf(shutter.equals("recording")));
+            return new Reply(error, mode, recording);
         }
     }
-
-    /** False once this camera app is seen to keep its mode names in fixed places. */
-    private static volatile boolean centredModes = true;
 
     private static Reply error(String code) {
         return new Reply(code, null, null);
@@ -117,10 +112,10 @@ public class ShutterService extends AccessibilityService {
         Thread.sleep(600); // let the camera draw its controls
         Screen screen = s.read("open");
         if (screen == null) return error("check_phone");
+        // The camera comes back in its last mode. If it is not known yet, go to a known one.
         Rect photo = screen.buttons[CameraLabels.PHOTO];
-        // The camera may come back in its last mode. If that cannot be read, go to a known one.
-        if (screen.mode() == null && photo != null && s.tap(photo.exactCenterX(), photo.exactCenterY()) == null) {
-            return new Reply(null, "photo", false);
+        if (screen.mode == null && photo != null && s.tap(photo.exactCenterX(), photo.exactCenterY()) == null) {
+            return s.learned("photo");
         }
         return screen.reply(null);
     }
@@ -133,7 +128,10 @@ public class ShutterService extends AccessibilityService {
         return tapButton("flip", CameraLabels.FLIP, "flipX", DEFAULT_FLIP_X, "flipY", DEFAULT_FLIP_Y);
     }
 
-    /** Taps the mode name if it is on screen, otherwise asks Android for the camera in that mode. */
+    /**
+     * Taps the mode name if it can be found. Otherwise video is opened by asking Android for it, and photo
+     * by swiping one step along the mode bar from video (Android's photo request reopens the last mode).
+     */
     static Reply mode(boolean video) throws InterruptedException {
         ShutterService s = instance;
         String error = check(s);
@@ -141,18 +139,73 @@ public class ShutterService extends AccessibilityService {
         String wanted = video ? "video" : "photo";
         Screen screen = s.read(wanted);
         if (screen == null) return error("not_camera");
+        if (wanted.equals(screen.mode)) return screen.reply(null);
         Rect r = screen.buttons[video ? CameraLabels.VIDEO : CameraLabels.PHOTO];
-        if (r == null) {
-            boolean ok = s.launch(video ? MediaStore.INTENT_ACTION_VIDEO_CAMERA : MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
-            return ok ? new Reply(null, wanted, null) : error("failed");
+        if (r != null) {
+            error = s.tap(r.exactCenterX(), r.exactCenterY());
+        } else {
+            if (video || !"video".equals(screen.mode)) {
+                if (!s.launch(MediaStore.INTENT_ACTION_VIDEO_CAMERA)) return error("failed");
+                Thread.sleep(1500);
+                if (check(s) != null) return error("check_phone");
+            }
+            if (!video) {
+                DisplayMetrics m = s.display();
+                float y = m.heightPixels * s.getSharedPreferences(PREFS, MODE_PRIVATE).getInt("modeY", DEFAULT_MODE_Y) / 100f;
+                error = s.gesture(m.widthPixels * 0.70f, y, m.widthPixels * 0.40f, y, 250);
+            }
         }
-        error = s.tap(r.exactCenterX(), r.exactCenterY());
-        if (error != null) return screen.reply(error);
-        Thread.sleep(800);
-        Screen after = s.read(wanted);
-        // The tap worked but the names did not move: their position says nothing in this app.
-        if (after != null && after.mode() != null && !after.mode().equals(wanted)) centredModes = false;
-        return new Reply(null, wanted, null);
+        return error != null ? screen.reply(error) : s.learned(wanted);
+    }
+
+    /** After switching: remember how this mode looks. */
+    private Reply learned(String mode) throws InterruptedException {
+        Thread.sleep(900);
+        Screen screen = read("after " + mode);
+        if (screen != null && !Boolean.TRUE.equals(screen.recording)) {
+            ModeMemory memory = memory(screen.pkg);
+            memory.learn(mode, screen.features);
+            getSharedPreferences("modes", MODE_PRIVATE).edit().putStringSet(screen.pkg + "/photo", memory.photo)
+                    .putStringSet(screen.pkg + "/video", memory.video).apply();
+        }
+        return new Reply(null, mode, screen == null ? null : screen.recording);
+    }
+
+    private ModeMemory memory(String pkg) {
+        SharedPreferences p = getSharedPreferences("modes", MODE_PRIVATE);
+        return new ModeMemory(p.getStringSet(pkg + "/photo", null), p.getStringSet(pkg + "/video", null));
+    }
+
+    /** Speed limit shown by Google Maps, or 0. Only possible while Maps is on the phone's screen. */
+    static int speedLimit() {
+        ShutterService s = instance;
+        if (s == null || !s.screenOn()) return 0;
+        AccessibilityNodeInfo root = s.getRootInActiveWindow();
+        if (root == null || !MapsListener.MAPS.contentEquals(string(root.getPackageName()))) return 0;
+        int limit = 0;
+        StringBuilder seenLabels = new StringBuilder();
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
+        queue.add(root);
+        for (int seen = 0; !queue.isEmpty() && seen < 1500; seen++) {
+            AccessibilityNodeInfo node = queue.poll();
+            if (node.isVisibleToUser()) {
+                String id = string(node.getViewIdResourceName());
+                String text = string(node.getText()), desc = string(node.getContentDescription());
+                if (limit == 0) limit = SpeedLimit.parse(id, text, desc);
+                if (seenLabels.length() < 2000 && SpeedLimit.related(id, text, desc)) {
+                    Rect r = new Rect();
+                    node.getBoundsInScreen(r);
+                    seenLabels.append('\n').append(id.substring(id.lastIndexOf('/') + 1)).append(" | ").append(text)
+                            .append(" | ").append(desc).append(" | ").append(r.toShortString());
+                }
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) queue.add(child);
+            }
+        }
+        speedDiagnostics = "limit=" + limit + seenLabels;
+        return limit;
     }
 
     private static String check(ShutterService s) {
@@ -211,7 +264,8 @@ public class ShutterService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || !isCamera(root)) return null;
         Screen screen = new Screen();
-        screen.width = display().widthPixels;
+        screen.pkg = String.valueOf(root.getPackageName());
+        int width = display().widthPixels;
         StringBuilder labels = new StringBuilder();
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
         queue.add(root);
@@ -226,8 +280,12 @@ public class ShutterService extends AccessibilityService {
                 for (int what = 0; what < 4; what++) {
                     if (screen.buttons[what] != null || r.isEmpty() || !CameraLabels.matches(what, id, text, desc)) continue;
                     screen.buttons[what] = r;
-                    screen.selected[what] = on;
-                    if (what == CameraLabels.SHUTTER) screen.shutter = CameraLabels.shutterMeaning(desc);
+                    if (what == CameraLabels.SHUTTER) screen.recording = CameraLabels.recording(desc);
+                }
+                // Digits change by themselves (timers, zoom); positions are rounded.
+                if (screen.features.size() < 400) {
+                    screen.features.add((id + "|" + string(node.getClassName()) + "|" + text + "|" + desc).replaceAll("\\d+", "#")
+                            + "|" + on + "|" + r.centerX() * 25 / Math.max(1, width));
                 }
                 if (!(id + text + desc).isEmpty() && labels.length() < 6000) {
                     labels.append('\n').append(id.substring(id.lastIndexOf('/') + 1)).append(" | ").append(text)
@@ -239,9 +297,14 @@ public class ShutterService extends AccessibilityService {
                 if (child != null) queue.add(child);
             }
         }
-        diagnostics = root.getPackageName() + "\ncommand=" + command + " mode=" + screen.mode() + " shutter=" + screen.shutter
-                + " centred=" + centredModes + "\nshutter, flip, photo, video=" + Arrays.toString(screen.buttons)
-                + "\nid | text | label | position" + labels;
+        ModeMemory memory = memory(screen.pkg);
+        screen.mode = memory.detect(screen.features);
+        diagnostics = screen.pkg + "\ncommand=" + command + " mode=" + screen.mode + " recording=" + screen.recording
+                + " elements=" + screen.features.size() + " learned photo=" + (memory.photo == null ? 0 : memory.photo.size())
+                + " video=" + (memory.video == null ? 0 : memory.video.size())
+                + "\nshutter, flip, photo, video=" + Arrays.toString(screen.buttons) + "\nid | text | label | position" + labels;
+        // Keep the last real command too: the watch asks for the state every few seconds.
+        if (!command.equals("state")) commandDiagnostics = diagnostics;
         return screen;
     }
 
@@ -250,10 +313,15 @@ public class ShutterService extends AccessibilityService {
     }
 
     private String tap(float x, float y) throws InterruptedException {
+        return gesture(x, y, x, y, 60);
+    }
+
+    private String gesture(float x, float y, float toX, float toY, int ms) throws InterruptedException {
         Path path = new Path();
         path.moveTo(x, y);
+        if (toX != x || toY != y) path.lineTo(toX, toY);
         GestureDescription gesture = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path, 0, 60)).build();
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, ms)).build();
         final CountDownLatch latch = new CountDownLatch(1);
         final boolean[] ok = new boolean[1];
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
