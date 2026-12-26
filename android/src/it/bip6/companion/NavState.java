@@ -15,6 +15,7 @@ class NavState {
     private String maps = "";
     private int limit;
     private boolean canStop;
+    private boolean mapsOnScreen;
     private NavText nav = new NavText("", "", "");
     private ArrowIcon icon = ArrowIcon.EMPTY;
 
@@ -44,18 +45,20 @@ class NavState {
 
     /** currentAccess: "off", "wait" (allowed but not started yet) or "on". */
     synchronized JSONObject toJson(String knownVersion, String knownIcon, String currentAccess,
-            String mapsAllowed, int speedLimit, boolean stoppable) throws JSONException {
-        if (!access.equals(currentAccess) || !maps.equals(mapsAllowed) || limit != speedLimit || canStop != stoppable) {
+            String mapsAllowed, int speedLimit, boolean stoppable, boolean onScreen) throws JSONException {
+        if (!access.equals(currentAccess) || !maps.equals(mapsAllowed) || limit != speedLimit || canStop != stoppable
+                || mapsOnScreen != onScreen) {
             access = currentAccess;
             maps = mapsAllowed;
             limit = speedLimit;
             canStop = stoppable;
+            mapsOnScreen = onScreen;
             version++;
         }
         JSONObject o = new JSONObject();
         o.put("v", version);
         if (String.valueOf(version).equals(knownVersion)) return o.put("same", 1);
-        o.put("access", access).put("maps", maps);
+        o.put("access", access).put("maps", maps).put("front", mapsOnScreen);
         o.put("active", active);
         if (unread) o.put("unread", true);
         if (!active) return o;

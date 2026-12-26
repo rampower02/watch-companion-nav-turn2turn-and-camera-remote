@@ -16,7 +16,7 @@ AppSideService(
     onDestroy() {},
     onRequest(req, reply) {
       const { v = 0, icon = '' } = req.params || {}
-      const path = { nav: `/nav?v=${v}&icon=${encodeURIComponent(icon)}`, stop: '/stop' }[req.method]
+      const path = { nav: `/nav?v=${v}&icon=${encodeURIComponent(icon)}`, stop: '/stop', maps: '/maps', voice: '/maps?voice=1' }[req.method]
       if (!path) return
       get(path)
         .then((data) => reply(null, data))

@@ -24,8 +24,12 @@ const stubs = {
   '@zos/sensor': `
     export const VIBRATOR_SCENE_NOTIFICATION='notify', VIBRATOR_SCENE_DURATION='long', VIBRATOR_SCENE_SHORT_STRONG='tick'
     export class Vibrator { start(o) { globalThis.H.buzz.push(o.mode) } stop() {} }`,
+  '@zos/storage': `export class LocalStorage {
+    getItem(k, d) { return k in globalThis.STORE ? globalThis.STORE[k] : d } setItem(k, v) { globalThis.STORE[k] = v } }`,
   '@zeppos/zml/base-page': `export const BasePage = (o) => o`,
 }
+
+globalThis.STORE = {}
 
 function load(app) {
   const out = esbuild.buildSync({
@@ -61,7 +65,8 @@ const poll = (H) => run(H, (ms) => ms === 2500) // camera state check
 async function testNav(shots) {
   const { page, H } = load('nav')
   const icon = process.env.ICON ? JSON.parse(fs.readFileSync(process.env.ICON)) : { icon: '00001010', dim: '', iconId: 'a' }
-  const stop = () => H.widgets.find((w) => w.type === 'BUTTON')
+  const button = (i) => H.widgets.filter((w) => w.type === 'BUTTON')[i]
+  const stop = () => button(0), maps = () => button(1), voice = () => button(2)
   const hint = () => H.widgets.filter((w) => w.type === 'TEXT')[3].o
   const shot = (name) => shots.push([name, snap(H)])
   H.reply = { v: 1, access: 'on', maps: 'on', active: false }
@@ -69,7 +74,17 @@ async function testNav(shots) {
   assert.match(texts(H)[1], /Start a route/)
   assert.equal(hint().text, 'Notifications from Maps allowed'); assert.equal(hint().color, 0x7fd18b)
   assert.ok(stop().hidden)
+  assert.ok(!maps().hidden && !voice().hidden); assert.equal(voice().o.text, 'Voice off')
+  maps().o.click_func(); await settle(); assert.equal(H.calls.at(-1).method, 'maps')
+  voice().o.click_func(); assert.equal(voice().o.text, 'Voice on')
+  assert.equal(globalThis.STORE.voice, true) // remembered for next time
   shot('nav-idle')
+  H.reply = { err: 'no_mic' }; maps().o.click_func(); maps().o.click_func(); await settle()
+  assert.equal(H.calls.filter((c) => c.method === 'voice').length, 1) // double tap, one request
+  assert.match(hint().text, /microphone was not found/)
+  H.reply = { v: 7, access: 'on', maps: 'on', active: false, front: true }; await tick(H)
+  assert.ok(maps().hidden && voice().hidden) // Maps already on screen
+  H.buzz.length = 0
   H.reply = { v: 8, access: 'on', maps: 'off', active: false }; await tick(H)
   assert.equal(hint().text, 'Must allow notifications from Maps'); assert.equal(hint().color, 0xff5a52)
   shot('nav-blocked')
@@ -78,12 +93,13 @@ async function testNav(shots) {
     assert.equal(texts(H)[0], title)
   }
   const long = 'Turn right onto Via Giuseppe Garibaldi towards the city centre and the railway station'
-  H.reply = { v: 2, access: 'on', active: true, stop: true, limit: 50, dist: '200 m', text: long, eta: '12 min · 3,4 km · 10:30', ...icon }
+  H.reply = { v: 2, access: 'on', active: true, stop: true, front: true, limit: 50, dist: '200 m', text: long, eta: '12 min · 3,4 km · 10:30', ...icon }
   await tick(H)
   assert.equal(texts(H)[0], '200 m'); assert.match(texts(H)[1], /^Turn right.*\.\.\.$/); assert.equal(texts(H)[3], '')
   assert.equal(texts(H)[4], '50')
   assert.deepEqual(H.buzz, ['notify'])
   assert.ok(H.widgets[0].rects.length > 0)
+  assert.ok(maps().hidden)
   shot('nav')
   H.reply = { v: 2, same: 1 }; await tick(H)
   assert.deepEqual(H.calls.at(-1).params, { v: 2, icon: icon.iconId })
@@ -93,6 +109,12 @@ async function testNav(shots) {
   H.reply = near(4, '30 m'); await tick(H)
   assert.deepEqual(H.buzz, ['notify', 'long']) // the near alert comes only once
   assert.ok(H.widgets[0].rects.length > 0) // same arrow, not erased
+  // Route running with Maps in the background: button next to Stop, never with voice.
+  assert.ok(!maps().hidden && voice().hidden); assert.ok(maps().o.x >= stop().o.x + stop().o.w)
+  shot('nav-background')
+  const reply = H.reply; H.reply = { ok: true }
+  maps().o.click_func(); await settle(); assert.equal(H.calls.at(-1).method, 'maps')
+  H.reply = reply; await tick(H)
   // Stop: the first tap only asks, and the question expires.
   const calls = () => H.calls.filter((c) => c.method === 'stop').length
   stop().o.click_func(); assert.equal(stop().o.text, 'Sure?')

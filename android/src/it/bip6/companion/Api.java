@@ -23,18 +23,21 @@ class Api implements LocalServer.Handler {
         if (path.equals("/nav")) {
             int limit = MapsListener.canStop() ? ShutterService.speedLimit() : 0;
             return json(NavState.INSTANCE.toJson(query.get("v"), query.get("icon"), MapsListener.access(context),
-                    MapsListener.mapsAllowed(context), limit, MapsListener.canStop()));
+                    MapsListener.mapsAllowed(context), limit, MapsListener.canStop(), ShutterService.mapsOnScreen()));
         }
-        if (path.equals("/stop")) return camera(new ShutterService.Reply(MapsListener.stop(context), null, null));
-        if (path.equals("/state")) return camera(ShutterService.state());
-        if (path.equals("/shoot")) return camera(ShutterService.shoot());
-        if (path.equals("/open")) return camera(ShutterService.openCamera());
-        if (path.equals("/flip")) return camera(ShutterService.flip());
-        if (path.equals("/mode")) return camera(ShutterService.mode("video".equals(query.get("to"))));
+        if (path.equals("/stop")) return reply(new ShutterService.Reply(MapsListener.stop(context), null, null));
+        if (path.equals("/maps")) {
+            return reply(new ShutterService.Reply(ShutterService.openMaps("1".equals(query.get("voice"))), null, null));
+        }
+        if (path.equals("/state")) return reply(ShutterService.state());
+        if (path.equals("/shoot")) return reply(ShutterService.shoot());
+        if (path.equals("/open")) return reply(ShutterService.openCamera());
+        if (path.equals("/flip")) return reply(ShutterService.flip());
+        if (path.equals("/mode")) return reply(ShutterService.mode("video".equals(query.get("to"))));
         return new LocalServer.Response(404, "text/plain", new byte[0]);
     }
 
-    private static LocalServer.Response camera(ShutterService.Reply r) throws Exception {
+    private static LocalServer.Response reply(ShutterService.Reply r) throws Exception {
         JSONObject o = new JSONObject();
         if (r.error == null) o.put("ok", true);
         else o.put("err", r.error);

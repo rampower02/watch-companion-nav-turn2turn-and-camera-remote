@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
             status.setText(mark(s.listening) + " Link with Zepp" + (s.error == null ? "" : " (" + s.error + ")")
                     + "\n" + mark("on".equals(MapsListener.access(MainActivity.this))) + " Notification access (navigation)"
                     + "\n" + mark("on".equals(MapsListener.mapsAllowed(MainActivity.this))) + " Google Maps notifications"
-                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera, speed limit)"
+                    + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera, speed limit, opening Maps)"
                     + (ready ? "\n\nEverything is ready." : "\n\nSetup needed: turn on the items marked ❌ in section 1."));
             diagnostics.setText(report());
             handler.postDelayed(this, 1000);
@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
 
     private static String report() {
         return "NAVIGATION\n" + MapsListener.diagnostics + "\n\nSPEED LIMIT\n" + ShutterService.speedDiagnostics
+                + "\n\nMAPS VOICE INPUT\n" + ShutterService.voiceDiagnostics
                 + "\n\nCAMERA, LAST COMMAND\n" + ShutterService.commandDiagnostics
                 + "\n\nCAMERA NOW\n" + ShutterService.diagnostics;
     }

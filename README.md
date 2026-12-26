@@ -22,15 +22,16 @@ time, so install them soon after building. If Zepp calls them expired, build aga
 
 - **Navigation**: start the route in Google Maps, then open Bip Nav. The watch screen stays on while the app is open.
 - **Camera**: unlock the phone, open the camera (or tap "Open") and tap the circle. White is photo, red is video; in video, tap once to start and once to stop.
+- **Open Maps**: shown when Google Maps is not on the phone's screen. With **Voice on**, it also starts Maps' voice search. The phone must be unlocked.
 - **Speed limit**: read from the Google Maps screen, so it appears only while Maps is open on the phone and shows a limit. Always follow the road signs.
 - **Camera mode**: with the camera open, press Video and then Photo on the watch once. The companion learns how each mode looks and recognises it afterwards. The current mode is green.
 - Section 3 of Bip 6 Companion chooses which camera "Open" starts.
 - If a tap lands in the wrong place, adjust section 4 of Bip 6 Companion.
-- If something is wrong, press **Copy diagnostics** right after trying it. It contains the Maps notification texts, anything about speed on the Maps screen, and the names of the camera buttons.
+- If something is wrong, press **Copy diagnostics** right after trying it. It contains the Maps notification texts, speed information and icon names from the Maps screen, and the names of the camera buttons.
 
 ## Privacy
 
-Data stays on the phone and watch. The companion reads the Google Maps notification, the camera's buttons, and the speed limit on the Maps screen. It answers only on
+Data stays on the phone and watch. The companion reads the Google Maps notification, the camera's buttons, and, on the Maps screen, the speed limit and the microphone button. It answers only on
 `127.0.0.1`, the phone itself. Another app installed on the phone could in theory query it.
 
 ## Build

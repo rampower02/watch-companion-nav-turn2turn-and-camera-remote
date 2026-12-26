@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Presses camera buttons when the watch asks, only inside a camera app, and reads the speed limit from Google Maps. */
+/** Presses camera buttons when the watch asks, only inside a camera app, opens Google Maps, and reads its speed limit. */
 public class ShutterService extends AccessibilityService {
     static final String PREFS = "shutter";
     static final int DEFAULT_X = 50, DEFAULT_Y = 82; // percent of the screen
@@ -29,6 +29,7 @@ public class ShutterService extends AccessibilityService {
     static final int DEFAULT_MODE_Y = 73; // height of the Photo / Video bar
 
     static volatile String commandDiagnostics = "";
+    static volatile String voiceDiagnostics = "Not used yet.";
     static volatile String speedDiagnostics = "Google Maps has not been on screen yet.";
     static volatile String diagnostics = "No camera command received yet.";
 
@@ -206,6 +207,71 @@ public class ShutterService extends AccessibilityService {
         }
         speedDiagnostics = "limit=" + limit + seenLabels;
         return limit;
+    }
+
+    /** Whether Google Maps is what the phone is showing. */
+    static boolean mapsOnScreen() {
+        ShutterService s = instance;
+        return s != null && s.screenOn() && s.mapsRoot() != null;
+    }
+
+    private AccessibilityNodeInfo mapsRoot() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        return root != null && MapsListener.MAPS.contentEquals(string(root.getPackageName())) ? root : null;
+    }
+
+    /** Opens Google Maps and, if asked, taps the microphone of its search bar. */
+    static String openMaps(boolean voice) throws InterruptedException {
+        ShutterService s = instance;
+        if (s == null) return "no_service";
+        if (!s.screenOn()) return "screen_off";
+        Intent intent = s.getPackageManager().getLaunchIntentForPackage(MapsListener.MAPS);
+        if (intent == null) return "no_maps";
+        try {
+            s.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            return "failed";
+        }
+        for (int i = 0; i < 16 && s.mapsRoot() == null; i++) Thread.sleep(250);
+        if (s.mapsRoot() == null) return "check_phone"; // e.g. the phone is locked
+        if (!voice) return null;
+        for (int i = 0; i < 12; i++) { // Maps draws its search bar a moment later
+            Thread.sleep(300);
+            Rect mic = s.findMicrophone();
+            if (mic != null) return s.tap(mic.exactCenterX(), mic.exactCenterY());
+        }
+        return "no_mic";
+    }
+
+    private Rect findMicrophone() {
+        AccessibilityNodeInfo root = mapsRoot();
+        if (root == null) return null;
+        int width = display().widthPixels;
+        Rect found = null;
+        StringBuilder icons = new StringBuilder();
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
+        queue.add(root);
+        for (int seen = 0; !queue.isEmpty() && seen < 1500; seen++) {
+            AccessibilityNodeInfo node = queue.poll();
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            // Icons only: places and searches are wider, and never end up in the diagnostics.
+            if (node.isVisibleToUser() && !r.isEmpty() && r.width() < width / 5) {
+                String id = string(node.getViewIdResourceName());
+                String text = string(node.getText()), desc = string(node.getContentDescription());
+                if (found == null && VoiceButton.matches(id, text, desc)) found = r;
+                if (node.isClickable() && icons.length() < 2000) {
+                    icons.append('\n').append(id.substring(id.lastIndexOf('/') + 1)).append(" | ").append(desc)
+                            .append(" | ").append(r.toShortString());
+                }
+            }
+            for (int i = 0; i < node.getChildCount(); i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) queue.add(child);
+            }
+        }
+        voiceDiagnostics = "microphone=" + (found == null ? "not found" : found.toShortString()) + icons;
+        return found;
     }
 
     private static String check(ShutterService s) {
