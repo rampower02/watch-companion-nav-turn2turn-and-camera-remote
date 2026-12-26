@@ -1,0 +1,1 @@
+# nav_photo_apps4amazfit
