@@ -14,7 +14,7 @@ const PHOTO = { x: 45, y: 262, w: 145, h: 66 }
 const VIDEO = { x: 200, y: 262, w: 145, h: 66 }
 const TIMER = { x: 147, y: 340, w: 96, h: 66 }
 const ERRORS = {
-  companion: 'Setup: open Bip 6 Companion',
+  companion: 'Setup: open Watch Companion',
   no_service: 'Setup: turn on Accessibility',
   not_camera: 'Camera is not open',
   check_phone: 'Check your phone',

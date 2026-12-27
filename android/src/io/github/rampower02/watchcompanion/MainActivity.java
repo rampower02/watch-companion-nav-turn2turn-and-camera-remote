@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -31,16 +31,19 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String SOURCE = "https://github.com/rampower02/nav_photo_apps4amazfit";
-    private static final String NOTICE = "This app lets your Amazfit Bip 6 show Google Maps directions and control the "
-            + "phone's camera. For that it uses two sensitive permissions, which you turn on yourself:\n\n"
-            + "• Notification access: reads the Google Maps navigation notification. Other notifications are ignored.\n\n"
-            + "• Accessibility: when you ask from the watch, presses buttons in the camera app and opens Google Maps or its "
-            + "voice search. While you navigate, it reads the speed limit from the Google Maps screen. While Bip Shutter is "
+    private static final String NOTICE = "This is the phone app that Turn2Turn Nav and Camera Control need. They run on "
+            + "your watch and cannot read directions or press camera buttons by themselves, so this app does it for them. "
+            + "Keep it installed.\n\n"
+            + "It uses two sensitive permissions, which you turn on yourself:\n\n"
+            + "• Notification access: reads the Maps navigation notification. Other notifications are ignored.\n\n"
+            + "• Accessibility: when you ask from the watch, presses buttons in the camera app and opens Maps or its "
+            + "voice search. While you navigate, it reads the speed limit from the Maps screen. While Camera Control is "
             + "open, it reads the camera's buttons to know the current mode.\n\n"
             + "Nothing is sent over the internet, sold or shared. Data goes only to your watch, through the Zepp app. "
             + "The last texts read stay in memory for Copy diagnostics, until you copy them.\n\n"
             + "Speed limits and directions can be wrong: always follow the road signs.\n\n"
-            + "Not affiliated with Google, Amazfit or Zepp Health. Free software under the GNU GPL v3 or later, "
+            + "Compatible with Google Maps. Not affiliated with Google, Amazfit or Zepp Health.\n\n"
+            + "Written by Claude, Anthropic's AI, for rampower02. Free software under the GNU GPL v3 or later, "
             + "without any warranty.";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -57,7 +60,7 @@ public class MainActivity extends Activity {
                     && "on".equals(MapsListener.mapsAllowed(MainActivity.this)) && ShutterService.isConnected();
             status.setText(mark(s.listening) + " Link with Zepp" + (s.error == null ? "" : " (" + s.error + ")")
                     + "\n" + mark("on".equals(MapsListener.access(MainActivity.this))) + " Notification access (navigation)"
-                    + "\n" + mark("on".equals(MapsListener.mapsAllowed(MainActivity.this))) + " Google Maps notifications"
+                    + "\n" + mark("on".equals(MapsListener.mapsAllowed(MainActivity.this))) + " Maps notifications"
                     + "\n" + mark(ShutterService.isConnected()) + " Accessibility (camera, speed limit, opening Maps)"
                     + (ready ? "\n\nEverything is ready." : "\n\nSetup needed: turn on the items marked ❌ in section 1."));
             diagnostics.setText(report());
@@ -97,15 +100,15 @@ public class MainActivity extends Activity {
         link("Notification access", new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         link("Accessibility", new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
 
-        body("Google Maps must be allowed to show notifications: Bip Nav reads the directions from there.");
-        link("Google Maps notifications", new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        body("Maps must be allowed to show notifications: Turn2Turn Nav reads the directions from there.");
+        link("Maps notifications", new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.maps"));
 
         heading("2. Install on the watch");
         body("If these buttons do not open Zepp, scan the two QR codes from Zepp's developer mode. "
                 + "Keep this app open while installing.");
-        link("Install Bip Nav", install("nav"));
-        link("Install Bip Shutter", install("camera"));
+        link("Install Turn2Turn Nav", install("nav"));
+        link("Install Camera Control", install("camera"));
 
         heading("3. Camera app");
         body("The camera that \"Open\" starts from the watch.");
@@ -125,7 +128,7 @@ public class MainActivity extends Activity {
         slider("Photo / Video bar, top to bottom", "modeY", ShutterService.DEFAULT_MODE_Y);
 
         heading("About");
-        button("Privacy and license", new View.OnClickListener() {
+        button("About, privacy and license", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 notice(false);
@@ -140,7 +143,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                        .setPrimaryClip(ClipData.newPlainText("Bip 6", report()));
+                        .setPrimaryClip(ClipData.newPlainText("Watch Companion", report()));
             }
         });
         if (!getSharedPreferences("app", MODE_PRIVATE).getBoolean("agreed", false)) notice(true);
@@ -179,7 +182,7 @@ public class MainActivity extends Activity {
                 }
             });
         } else {
-            b.setTitle("Privacy and license").setPositiveButton("Close", null);
+            b.setTitle("About, privacy and license").setPositiveButton("Close", null);
         }
         b.show();
     }

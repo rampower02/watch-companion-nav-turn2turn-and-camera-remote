@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -40,7 +40,7 @@ public class CoreTest {
 
     static int code(String path, boolean key) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:29899" + path).openConnection();
-        if (key) c.setRequestProperty("X-Bip-Key", "bip6");
+        if (key) c.setRequestProperty("X-Watch-Key", "bip6");
         return c.getResponseCode();
     }
 

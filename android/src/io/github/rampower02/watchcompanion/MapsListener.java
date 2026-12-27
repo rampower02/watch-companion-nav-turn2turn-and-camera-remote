@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import android.app.ActivityOptions;
 import android.app.Notification;
@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Reads only the Google Maps navigation notification; ignores all others. */
+/** Reads only the Maps navigation notification; ignores all others. */
 public class MapsListener extends NotificationListenerService {
     static final String MAPS = "com.google.android.apps.maps";
 

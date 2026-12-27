@@ -4,7 +4,7 @@ import { BaseSideService } from '@zeppos/zml/base-side'
 
 // Runs inside the Zepp app on the phone and talks to the companion app on that same phone.
 const BASE = 'http://127.0.0.1:29871'
-const HEADERS = { 'X-Bip-Key': 'bip6' }
+const HEADERS = { 'X-Watch-Key': 'bip6' }
 
 async function get(path) {
   const res = await fetch({ url: BASE + path, method: 'GET', headers: HEADERS })

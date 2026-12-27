@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import java.util.Locale;
 
-/** Recognises the microphone of the Google Maps search bar, in English and Italian. */
+/** Recognises the microphone of the Maps search bar, in English and Italian. */
 final class VoiceButton {
     private VoiceButton() {}
 

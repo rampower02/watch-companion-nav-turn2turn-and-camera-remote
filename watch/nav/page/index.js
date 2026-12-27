@@ -26,11 +26,11 @@ const MAPS_IDLE = { x: 28, y: 298, w: 180, h: 54 }
 const VOICE = { x: 218, y: 298, w: 144, h: 54 }
 const HINT = { x: 30, y: 362, w: 330, h: 64 }
 const ERRORS = {
-  companion: 'Open Bip 6 Companion',
-  no_service: 'Turn on Accessibility in Bip 6 Companion',
+  companion: 'Open Watch Companion',
+  no_service: 'Turn on Accessibility in Watch Companion',
   screen_off: 'Unlock your phone first',
   check_phone: 'Check your phone: is it locked?',
-  no_maps: 'Google Maps is not installed',
+  no_maps: 'Maps is not installed',
   no_mic: 'Maps is open, but the microphone was not found',
 }
 const GREEN = 0x7fd18b
@@ -137,18 +137,18 @@ Page(
 
     handle(data) {
       if (!data || data.err) {
-        if (++this.fails >= 2) this.stale('Open Bip 6 Companion on your phone', 'Setup')
+        if (++this.fails >= 2) this.stale('Open Watch Companion on your phone', 'Setup')
         return
       }
       this.fails = 0
       if (data.same) return
       this.version = data.v
-      if (data.access === 'off') return this.message('Turn on Notification access', 'Setup', 'in Bip 6 Companion', RED)
-      if (data.access === 'wait') return this.message('Starting notification access...', 'Bip Nav', 'Stuck? Turn it off and on')
-      if (data.unread) return this.message('Google Maps format not recognised', 'Problem', 'Use Copy diagnostics', RED)
+      if (data.access === 'off') return this.message('Turn on Notification access', 'Setup', 'in Watch Companion', RED)
+      if (data.access === 'wait') return this.message('Starting notification access...', 'Turn2Turn', 'Stuck? Turn it off and on')
+      if (data.unread) return this.message('Maps format not recognised', 'Problem', 'Use Copy diagnostics', RED)
       if (!data.active) {
-        if (data.maps === 'off') this.message('Start a route in Google Maps', 'Bip Nav', 'Must allow notifications from Maps', RED)
-        else this.message('Start a route in Google Maps', 'Bip Nav', 'Notifications from Maps allowed', GREEN)
+        if (data.maps === 'off') this.message('Start a route in Maps', 'Turn2Turn', 'Must allow notifications from Maps', RED)
+        else this.message('Start a route in Maps', 'Turn2Turn', 'Notifications from Maps allowed', GREEN)
         this.showMaps(data.front ? null : 'idle')
         return
       }
@@ -223,7 +223,7 @@ Page(
       this.sign.forEach((w) => w.setProperty(prop.VISIBLE, !!limit))
     },
 
-    // Google Maps is not on the phone's screen: offer to open it. The voice switch
+    // Maps is not on the phone's screen: offer to open it. The voice switch
     // only makes sense before a route.
     showMaps(where) {
       if (where) {
@@ -289,7 +289,7 @@ Page(
     },
 
     // Shown when there is no navigation to display.
-    message(msg, title = 'Bip Nav', hint = '', color = GREEN) {
+    message(msg, title = 'Turn2Turn', hint = '', color = GREEN) {
       this.clearIcon()
       this.lastKey = null
       this.lastMeters = null

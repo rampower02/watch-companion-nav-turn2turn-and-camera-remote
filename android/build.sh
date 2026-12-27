@@ -12,12 +12,12 @@ rm -rf build && mkdir -p build/classes
 [ -f assets/nav.zip ] && [ -f assets/camera.zip ] || { echo "First: cd ../watch && npm install && npm run build"; exit 1; }
 aapt2 compile --dir res -o build/res.zip
 aapt2 link -I "$FRAMEWORK_RES" --manifest AndroidManifest.xml -A assets -o build/app.apk build/res.zip
-javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d build/classes src/it/bip6/companion/*.java
+javac -nowarn -Xlint:-options -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" -d build/classes src/io/github/rampower02/watchcompanion/*.java
 dalvik-exchange --dex --min-sdk-version=28 --output=build/classes.dex build/classes
 (cd build && zip -qj app.apk classes.dex)
 zipalign -f 4 build/app.apk build/aligned.apk
 # Updates need this same key: keep it. For a public release make your own with new-key.sh first.
 [ -f bip6.keystore ] || keytool -genkeypair -keystore bip6.keystore -storepass:env KEYSTORE_PASS -alias bip6 \
-  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Bip6 Companion" 2>/dev/null
-apksigner sign --ks bip6.keystore --ks-pass env:KEYSTORE_PASS --out ../Bip6Companion.apk build/aligned.apk
-apksigner verify --verbose ../Bip6Companion.apk | head -4
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Watch Companion" 2>/dev/null
+apksigner sign --ks bip6.keystore --ks-pass env:KEYSTORE_PASS --out ../WatchCompanion.apk build/aligned.apk
+apksigner verify --verbose ../WatchCompanion.apk | head -4

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import android.content.Context;
 import java.io.ByteArrayOutputStream;

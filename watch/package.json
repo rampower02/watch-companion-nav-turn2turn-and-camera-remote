@@ -1,5 +1,5 @@
 {
-  "name": "bip6-watch-apps",
+  "name": "amazfit-watch-apps",
   "private": true,
   "license": "GPL-3.0-or-later",
   "scripts": { "build": "NODE_USE_ENV_PROXY=1 node build.js", "test": "node test/run.js" },

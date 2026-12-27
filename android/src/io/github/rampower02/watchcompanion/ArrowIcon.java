@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 /**
- * Reduces the Google Maps arrow to two levels (bright and dim) and encodes it as
+ * Reduces the Maps arrow to two levels (bright and dim) and encodes it as
  * hex "xxyywwhh" rectangles: light to send and simple to draw on the watch.
  */
 final class ArrowIcon {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Presses camera buttons when the watch asks, only inside a camera app, opens Google Maps, and reads its speed limit. */
+/** Presses camera buttons when the watch asks, only inside a camera app, opens Maps, and reads its speed limit. */
 public class ShutterService extends AccessibilityService {
     static final String PREFS = "shutter";
     static final int DEFAULT_X = 50, DEFAULT_Y = 82; // percent of the screen
@@ -32,7 +32,7 @@ public class ShutterService extends AccessibilityService {
 
     static volatile String commandDiagnostics = "";
     static volatile String voiceDiagnostics = "Not used yet.";
-    static volatile String speedDiagnostics = "Google Maps has not been on screen yet.";
+    static volatile String speedDiagnostics = "Maps has not been on screen yet.";
     static volatile String diagnostics = "No camera command received yet.";
 
     private static volatile ShutterService instance;
@@ -179,7 +179,7 @@ public class ShutterService extends AccessibilityService {
         return new ModeMemory(p.getStringSet(pkg + "/photo", null), p.getStringSet(pkg + "/video", null));
     }
 
-    /** Speed limit shown by Google Maps, or 0. Only possible while Maps is on the phone's screen. */
+    /** Speed limit shown by Maps, or 0. Only possible while Maps is on the phone's screen. */
     static int speedLimit() {
         ShutterService s = instance;
         if (s == null || !s.screenOn()) return 0;
@@ -211,7 +211,7 @@ public class ShutterService extends AccessibilityService {
         return limit;
     }
 
-    /** Whether Google Maps is what the phone is showing. */
+    /** Whether Maps is what the phone is showing. */
     static boolean mapsOnScreen() {
         ShutterService s = instance;
         return s != null && s.screenOn() && s.mapsRoot() != null;
@@ -222,7 +222,7 @@ public class ShutterService extends AccessibilityService {
         return root != null && MapsListener.MAPS.contentEquals(string(root.getPackageName())) ? root : null;
     }
 
-    /** Opens Google Maps and, if asked, taps the microphone of its search bar. */
+    /** Opens Maps and, if asked, taps the microphone of its search bar. */
     static String openMaps(boolean voice) throws InterruptedException {
         ShutterService s = instance;
         if (s == null) return "no_service";

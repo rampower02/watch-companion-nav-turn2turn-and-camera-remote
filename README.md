@@ -1,37 +1,60 @@
-# Bip Nav and Bip Shutter for the Amazfit Bip 6
+# Turn2Turn Nav and Camera Control for the Amazfit Bip 6
 
-Free apps that show Google Maps directions on the watch and control the camera of an **Android** phone.
+Two free watch apps: directions on your wrist, and a remote control for your phone's camera.
 
-| Bip Nav | Bip Shutter |
+**Compatible with Google Maps** on **Android** phones. In the rest of this page, "Maps" means that app.
+
+| Turn2Turn Nav | Camera Control |
 |---|---|
-| ![Bip Nav](docs/bip-nav.png) | ![Bip Shutter](docs/bip-shutter.png) |
+| ![Turn2Turn Nav](docs/turn2turn-nav.png) | ![Camera Control](docs/camera-control.png) |
 
 *Simulated screens.*
 
-- **Bip Nav**: arrow, distance, street, arrival time and speed limit from Google Maps. Vibrates at most twice per turn. Can
+- **Turn2Turn Nav**: arrow, distance, street, arrival time and speed limit from Maps. Vibrates at most twice per turn. Can
   open Maps, start its voice search and stop the route.
-- **Bip Shutter**: shutter, photo/video, front/rear flip, 3 or 10 second timer, and opening the camera.
-- **Bip 6 Companion**: the phone app that both need. Zepp OS does not let watch apps read other apps' notifications or act
-  as a Bluetooth remote, so they cannot work without it.
+- **Camera Control**: shutter, photo/video, front/rear flip, 3 or 10 second timer, and opening the camera. It works with the
+  phone's own camera app.
 
 > [!WARNING]
 > Speed limits and directions can be missing, late or wrong. Always follow the road signs, and do not use the watch while driving.
 
+## You also need the phone app: Watch Companion
+
+**The watch apps do nothing without it.** You install three things:
+
+| App | Where it runs | What it does |
+|---|---|---|
+| **Watch Companion** | Android phone | Reads the directions, presses the camera buttons |
+| **Turn2Turn Nav** | Watch | Shows the directions |
+| **Camera Control** | Watch | Sends your taps to the phone |
+
+Why: watch apps for Zepp OS cannot read another app's notifications or act as a Bluetooth remote. Watch Companion does that on
+the phone and passes the result to the watch through the Zepp app, which must be installed and connected too:
+
+```text
+Maps / camera  <->  Watch Companion  <->  Zepp app  <-- Bluetooth -->  watch
+```
+
+- It is one app for both watch apps. Use either watch app alone if you like.
+- After setup you do not need to open it, but keep it installed and allowed to run in the background.
+- It needs two sensitive permissions, explained in the app and in [PRIVACY.md](PRIVACY.md).
+- There is no iPhone version.
+
 ## Status
 
 Tried on one setup: a Bip 6 with a OnePlus Nord 5. Camera and Maps buttons are recognised in English and Italian; other
-phones and languages may need the adjustments in the phone app. Reports are welcome.
+phones and languages may need the adjustments in Watch Companion. Reports are welcome.
 
 ## Install
 
-1. Get `Bip6Companion.apk` from [Releases](../../releases), or [build it](#build), and install it on the phone.
+1. **Phone app.** Get `WatchCompanion.apk` from [Releases](../../releases), or [build it](#build), and install it on the phone.
 2. Open it, read the notice, and turn on **Notification access** (navigation) and **Accessibility** (camera, speed limit,
    opening Maps). If Android blocks them: *App info* > ⋮ > *Allow restricted settings*, then try again.
-3. In *App info* > *Battery*, allow background activity for both Bip 6 Companion and Zepp.
-4. In Zepp: *Profile* > *Settings* > *About*, tap the Zepp icon 7 times to turn on developer mode.
-5. In Bip 6 Companion press **Install Bip Nav** and **Install Bip Shutter**. If Zepp does not open, use *Scan* in Zepp's
-   developer mode and pick `QR-nav.png`, then `QR-camera.png`, from the gallery (or scan them from another screen).
-   Keep Bip 6 Companion open: it provides the files.
+3. In *App info* > *Battery*, allow background activity for both Watch Companion and Zepp.
+4. **Watch apps.** In Zepp: *Profile* > *Settings* > *About*, tap the Zepp icon 7 times to turn on developer mode.
+5. In Watch Companion press **Install Turn2Turn Nav** and **Install Camera Control**. If Zepp does not open, use *Scan* in
+   Zepp's developer mode and pick `QR-turn2turn-nav.png`, then `QR-camera-control.png`, from the gallery (or scan them from
+   another screen). Keep Watch Companion open: it provides the files.
 
 > [!IMPORTANT]
 > The watch apps are *preview* builds, the only kind Zepp's developer mode accepts. They carry a 2-day limit from the moment
@@ -39,14 +62,14 @@ phones and languages may need the adjustments in the phone app. Reports are welc
 
 ## Use
 
-- **Navigation**: open Bip Nav and start a route in Google Maps. The watch screen stays on while the app is open.
-- **Open Maps** appears when Google Maps is not on the phone's screen. With **Voice on**, it also starts voice search.
-- **Speed limit** is read from the Google Maps screen, so it appears only while Maps is open and shows a limit.
+- **Navigation**: open Turn2Turn Nav and start a route in Maps. The watch screen stays on while the app is open.
+- **Open Maps** appears when Maps is not on the phone's screen. With **Voice on**, it also starts voice search.
+- **Speed limit** is read from the Maps screen, so it appears only while Maps is open and shows a limit.
 - **Camera**: open the camera and tap the circle. White is photo, red is video; in video, tap once to start and once to stop.
 - **Camera mode**: with the camera open, press Video and then Photo on the watch once. The phone app learns how each mode
   looks and recognises it afterwards. The current mode is green.
 - The phone must be unlocked for everything except the directions.
-- In Bip 6 Companion, section 3 chooses the camera app and section 4 corrects taps that land in the wrong place.
+- In Watch Companion, section 3 chooses the camera app and section 4 corrects taps that land in the wrong place.
 - **Copy diagnostics**, right after a problem, copies what the app read. Remove street names before sharing it.
 
 ## Privacy
@@ -74,7 +97,7 @@ key, so back it up and never commit it. To install a build over one signed with 
 Run `android/new-key.sh` once on your own computer and add the two secrets it describes to GitHub. Then:
 
 ```sh
-git tag v1.5.0 && git push origin v1.5.0
+git tag v1.6.0 && git push origin v1.6.0
 ```
 
 GitHub builds and signs the APK and prepares a **draft** release to review and publish. Raise the version in
@@ -82,6 +105,10 @@ GitHub builds and signs the APK and prepares a **draft** release to review and p
 
 To publish in the Zepp store, follow [Zepp's guide](https://docs.zepp.com/docs/distribute/) to register both apps, then replace the
 `appId` values in `watch/*/app.json`: the current ones are placeholders.
+
+## Who made it
+
+Written by **Claude**, Anthropic's AI, from the ideas, decisions and real-device testing of rampower02.
 
 ## License
 

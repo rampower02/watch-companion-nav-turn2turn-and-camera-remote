@@ -2,12 +2,12 @@
   "configVersion": "v3",
   "app": {
     "appId": 20872,
-    "appName": "Bip Shutter",
+    "appName": "Camera Control",
     "appType": "app",
-    "version": { "code": 7, "name": "1.5.0" },
+    "version": { "code": 8, "name": "1.6.0" },
     "icon": "icon.png",
     "vender": "rampower02",
-    "description": "Remote control for your phone camera"
+    "description": "Remote control for your phone camera. Needs an Android phone with the free Watch Companion app."
   },
   "permissions": ["data:os.device.info"],
   "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
@@ -26,6 +26,6 @@
       "designWidth": 390
     }
   },
-  "i18n": { "en-US": { "appName": "Bip Shutter" } },
+  "i18n": { "en-US": { "appName": "Camera Control" } },
   "defaultLanguage": "en-US"
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Recognises the speed limit sign on the Google Maps screen, never the current speed. */
+/** Recognises the speed limit sign on the Maps screen, never the current speed. */
 final class SpeedLimit {
     private static final String NAME = "(?:speed limit|limite di velocit[àa]|limite)";
     private static final Pattern AFTER = Pattern.compile(NAME + "\\D{0,20}(\\d{1,3})\\b");

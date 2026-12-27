@@ -2,12 +2,12 @@
   "configVersion": "v3",
   "app": {
     "appId": 20871,
-    "appName": "Bip Nav",
+    "appName": "Turn2Turn Nav",
     "appType": "app",
-    "version": { "code": 7, "name": "1.5.0" },
+    "version": { "code": 8, "name": "1.6.0" },
     "icon": "icon.png",
     "vender": "rampower02",
-    "description": "Google Maps directions on your watch"
+    "description": "Directions from Maps on your watch. Needs an Android phone with the free Watch Companion app."
   },
   "permissions": ["data:os.device.info", "device:os.local_storage"],
   "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
@@ -26,6 +26,6 @@
       "designWidth": 390
     }
   },
-  "i18n": { "en-US": { "appName": "Bip Nav" } },
+  "i18n": { "en-US": { "appName": "Turn2Turn Nav" } },
   "defaultLanguage": "en-US"
 }

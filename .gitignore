@@ -13,3 +13,4 @@ bip6-source.zip
 *.keystore.base64
 *.p12
 *.pem
+bip6*.zip

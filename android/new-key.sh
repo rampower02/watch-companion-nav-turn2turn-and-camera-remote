@@ -14,7 +14,7 @@ fi
 [ "${#KEYSTORE_PASS}" -ge 12 ] || { echo "Too short."; exit 1; }
 export KEYSTORE_PASS
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-printf '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=Bip 6 Companion\n' > "$tmp/req.cnf"
+printf '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=Watch Companion\n' > "$tmp/req.cnf"
 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -config "$tmp/req.cnf" \
   -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
 openssl pkcs12 -export -name bip6 -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -passout env:KEYSTORE_PASS -out bip6.keystore

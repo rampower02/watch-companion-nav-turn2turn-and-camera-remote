@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 rampower02
-package it.bip6.companion;
+package io.github.rampower02.watchcompanion;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -89,7 +89,7 @@ class LocalServer extends Thread {
             String line;
             while ((line = in.readLine()) != null && !line.isEmpty()) {
                 int colon = line.indexOf(':');
-                if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("X-Bip-Key")
+                if (colon > 0 && line.substring(0, colon).trim().equalsIgnoreCase("X-Watch-Key")
                         && line.substring(colon + 1).trim().equals("bip6")) {
                     authorized = true;
                 }
