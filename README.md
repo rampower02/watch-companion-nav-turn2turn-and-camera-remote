@@ -80,7 +80,7 @@ git tag v1.5.0 && git push origin v1.5.0
 GitHub builds and signs the APK and prepares a **draft** release to review and publish. Raise the version in
 `android/AndroidManifest.xml` and both `watch/*/app.json` first.
 
-To publish in the Zepp store, register both apps in the [Zepp developer console](https://console.zepp.com/) and replace the
+To publish in the Zepp store, follow [Zepp's guide](https://docs.zepp.com/docs/distribute/) to register both apps, then replace the
 `appId` values in `watch/*/app.json`: the current ones are placeholders.
 
 ## License
