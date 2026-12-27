@@ -10,3 +10,6 @@ bip6-source.zip
 *.keystore
 *.jks
 .env*
+*.keystore.base64
+*.p12
+*.pem

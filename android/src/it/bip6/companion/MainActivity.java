@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rampower02
 package it.bip6.companion;
 
 import android.app.Activity;
@@ -28,6 +30,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
+    private static final String SOURCE = "https://github.com/rampower02/nav_photo_apps4amazfit";
+    private static final String NOTICE = "This app lets your Amazfit Bip 6 show Google Maps directions and control the "
+            + "phone's camera. For that it uses two sensitive permissions, which you turn on yourself:\n\n"
+            + "• Notification access: reads the Google Maps navigation notification. Other notifications are ignored.\n\n"
+            + "• Accessibility: when you ask from the watch, presses buttons in the camera app and opens Google Maps or its "
+            + "voice search. While you navigate, it reads the speed limit from the Google Maps screen. While Bip Shutter is "
+            + "open, it reads the camera's buttons to know the current mode.\n\n"
+            + "Nothing is sent over the internet, sold or shared. Data goes only to your watch, through the Zepp app. "
+            + "The last texts read stay in memory for Copy diagnostics, until you copy them.\n\n"
+            + "Speed limits and directions can be wrong: always follow the road signs.\n\n"
+            + "Not affiliated with Google, Amazfit or Zepp Health. Free software under the GNU GPL v3 or later, "
+            + "without any warranty.";
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout list;
     private TextView status;
@@ -109,6 +124,15 @@ public class MainActivity extends Activity {
         slider("Flip, top to bottom", "flipY", ShutterService.DEFAULT_FLIP_Y);
         slider("Photo / Video bar, top to bottom", "modeY", ShutterService.DEFAULT_MODE_Y);
 
+        heading("About");
+        button("Privacy and license", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                notice(false);
+            }
+        });
+        link("Source code", new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)));
+
         heading("Diagnostics");
         diagnostics = body("");
         diagnostics.setTextIsSelectable(true);
@@ -119,6 +143,7 @@ public class MainActivity extends Activity {
                         .setPrimaryClip(ClipData.newPlainText("Bip 6", report()));
             }
         });
+        if (!getSharedPreferences("app", MODE_PRIVATE).getBoolean("agreed", false)) notice(true);
     }
 
     @Override
@@ -135,6 +160,28 @@ public class MainActivity extends Activity {
 
     private static Intent install(String app) {
         return new Intent(Intent.ACTION_VIEW, Uri.parse("zpkd1://127.0.0.1:" + LocalServer.PORT + "/" + app + ".zip"));
+    }
+
+    /** firstTime: must be accepted before the app, and its permission buttons, can be used. */
+    private void notice(boolean firstTime) {
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("Before you start").setMessage(NOTICE)
+                .setCancelable(!firstTime);
+        if (firstTime) {
+            b.setPositiveButton("I agree", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("agreed", true).apply();
+                }
+            }).setNegativeButton("Exit", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    finish();
+                }
+            });
+        } else {
+            b.setTitle("Privacy and license").setPositiveButton("Close", null);
+        }
+        b.show();
     }
 
     private String cameraLabel() {

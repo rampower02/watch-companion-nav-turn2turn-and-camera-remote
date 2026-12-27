@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rampower02
 import { BaseSideService } from '@zeppos/zml/base-side'
 
 // Runs inside the Zepp app on the phone and talks to the companion app on that same phone.

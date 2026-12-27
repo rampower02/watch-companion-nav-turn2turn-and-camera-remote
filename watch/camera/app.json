@@ -4,9 +4,9 @@
     "appId": 20872,
     "appName": "Bip Shutter",
     "appType": "app",
-    "version": { "code": 6, "name": "1.4.0" },
+    "version": { "code": 7, "name": "1.5.0" },
     "icon": "icon.png",
-    "vender": "personal",
+    "vender": "rampower02",
     "description": "Remote control for your phone camera"
   },
   "permissions": ["data:os.device.info"],

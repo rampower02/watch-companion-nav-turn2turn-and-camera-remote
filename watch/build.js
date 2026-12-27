@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rampower02
 // Builds the two watch apps with Zepp's official compiler (@zeppos/zpm),
 // with the same options as "zeus preview".
 // Zepp developer mode refuses production packages ("only preview packages are supported").

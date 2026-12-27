@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 rampower02
 // Tests the two watch pages with simulated Zepp APIs and draws them at 390x450.
 // Checks logic and layout, not a real watch.   Usage: npm test [image-folder]
 const fs = require('fs')
@@ -75,10 +77,10 @@ async function testNav(shots) {
   assert.equal(hint().text, 'Notifications from Maps allowed'); assert.equal(hint().color, 0x7fd18b)
   assert.ok(stop().hidden)
   assert.ok(!maps().hidden && !voice().hidden); assert.equal(voice().o.text, 'Voice off')
+  shot('nav-idle')
   maps().o.click_func(); await settle(); assert.equal(H.calls.at(-1).method, 'maps')
   voice().o.click_func(); assert.equal(voice().o.text, 'Voice on')
   assert.equal(globalThis.STORE.voice, true) // remembered for next time
-  shot('nav-idle')
   H.reply = { err: 'no_mic' }; maps().o.click_func(); maps().o.click_func(); await settle()
   assert.equal(H.calls.filter((c) => c.method === 'voice').length, 1) // double tap, one request
   assert.match(hint().text, /microphone was not found/)
