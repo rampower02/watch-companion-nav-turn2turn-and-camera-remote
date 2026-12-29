@@ -47,9 +47,12 @@ phones and languages may need the adjustments in Watch Companion. Reports are we
 
 ## Install
 
-1. **Phone app.** Get `WatchCompanion.apk` from [Releases](../../releases), or [build it](#build), and install it on the phone.
-2. Open it, read the notice, and turn on **Notification access** (navigation) and **Accessibility** (camera, speed limit,
-   opening Maps). If Android blocks them: *App info* > ⋮ > *Allow restricted settings*, then try again.
+1. **Phone app.** Get `WatchCompanion.apk` from [Releases](../../releases), or [build it](#build), and open it on the phone.
+   Google Play Protect may stop it, because apps from outside a store that ask for the two permissions below are treated as
+   risky. On the phone we tried, opening the file a second time installed it.
+2. Open Watch Companion, read the notice, and turn on **Notification access** (navigation) and **Accessibility** (camera,
+   speed limit, opening Maps). If Android blocks them, which is normal for apps installed from a file: try once, then go to
+   *App info* > ⋮ (top right) > *Allow restricted settings*, and turn on both again.
 3. In *App info* > *Battery*, allow background activity for both Watch Companion and Zepp.
 4. **Watch apps.** In Zepp: *Profile* > *Settings* > *About*, tap the Zepp icon 7 times to turn on developer mode.
 5. In Watch Companion press **Install Turn2Turn Nav** and **Install Camera Control**. If Zepp does not open, use *Scan* in
@@ -97,7 +100,7 @@ key, so back it up and never commit it. To install a build over one signed with 
 Run `android/new-key.sh` once on your own computer and add the two secrets it describes to GitHub. Then:
 
 ```sh
-git tag v1.6.0 && git push origin v1.6.0
+git tag v1.6.1 && git push origin v1.6.1
 ```
 
 GitHub builds and signs the APK and prepares a **draft** release to review and publish. Raise the version in

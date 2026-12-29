@@ -94,11 +94,14 @@ public class MainActivity extends Activity {
         status = body("");
 
         heading("1. Permissions");
-        body("If a permission is blocked: App info, ⋮ menu at the top, \"Allow restricted settings\".");
-        link("App info", new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + getPackageName())));
+        body("Turn on Watch Companion in both lists:");
         link("Notification access", new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         link("Accessibility", new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        body("If Android says \"Restricted setting\" or the switch does not work, that is normal for apps installed "
+                + "from a file. After trying once, tap App info, then ⋮ at the top right, then \"Allow restricted "
+                + "settings\". Then turn on both again.");
+        link("App info", new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName())));
 
         body("Maps must be allowed to show notifications: Turn2Turn Nav reads the directions from there.");
         link("Maps notifications", new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
