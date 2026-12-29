@@ -155,6 +155,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        cameraButton.setText(cameraLabel()); // the chosen app may have been uninstalled meanwhile
         refresh.run();
     }
 

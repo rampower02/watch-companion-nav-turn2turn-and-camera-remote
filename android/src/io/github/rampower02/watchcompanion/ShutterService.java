@@ -7,6 +7,8 @@ import android.accessibilityservice.GestureDescription;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.os.PowerManager;
@@ -308,9 +310,19 @@ public class ShutterService extends AccessibilityService {
         return m;
     }
 
-    /** Package picked in the companion app, or null for the phone's default camera. */
+    /** Package picked in the companion app, or null for the phone's default camera (also if it was uninstalled). */
     static String chosenCamera(Context c) {
-        return c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("camera", null);
+        String pkg = c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("camera", null);
+        return pkg != null && isInstalled(c, pkg) ? pkg : null;
+    }
+
+    private static boolean isInstalled(Context c, String pkg) {
+        try {
+            ApplicationInfo a = c.getPackageManager().getApplicationInfo(pkg, 0);
+            return a.enabled && (a.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private boolean launch(String action) {

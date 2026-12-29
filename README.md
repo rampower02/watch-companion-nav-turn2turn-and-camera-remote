@@ -100,7 +100,7 @@ key, so back it up and never commit it. To install a build over one signed with 
 Run `android/new-key.sh` once on your own computer and add the two secrets it describes to GitHub. Then:
 
 ```sh
-git tag v1.6.1 && git push origin v1.6.1
+git tag v1.6.2 && git push origin v1.6.2
 ```
 
 GitHub builds and signs the APK and prepares a **draft** release to review and publish. Raise the version in
