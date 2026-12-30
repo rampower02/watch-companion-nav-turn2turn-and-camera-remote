@@ -1,0 +1,31 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 20871,
+    "appName": "Turn2Turn Nav",
+    "appType": "app",
+    "version": { "code": 11, "name": "1.6.3" },
+    "icon": "icon.png",
+    "vender": "rampower02",
+    "description": "Directions from Maps on your watch. Needs an Android phone with the free Watch Companion app."
+  },
+  "permissions": ["data:os.device.info", "device:os.local_storage"],
+  "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
+  "debug": false,
+  "targets": {
+    "bip6": {
+      "module": {
+        "page": { "pages": ["page/index"] },
+        "app-side": { "path": "app-side/index" }
+      },
+      "platforms": [
+        { "name": "Amazfit Bip 6", "deviceSource": 9765120 },
+        { "name": "Amazfit Bip 6", "deviceSource": 9765121 },
+        { "name": "Amazfit Bip 6", "deviceSource": 10158337 }
+      ],
+      "designWidth": 390
+    }
+  },
+  "i18n": { "en-US": { "appName": "Turn2Turn Nav" } },
+  "defaultLanguage": "en-US"
+}

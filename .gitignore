@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+# Built packages
+*.apk
+*.idsig
+android/assets/*.zip
+bip6-source.zip
+# Signing key and secrets: never commit
+*.keystore
+*.jks
+.env*
+*.keystore.base64
+*.p12
+*.pem
+bip6*.zip

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Watch Companion</string>
+    <string name="shutter_description">Lets your watch press the shutter, flip and mode buttons, only when you ask from the watch and only while a camera app is in front. It can also open Maps, start its voice search when you ask from the watch, and read the speed limit from its screen.</string>
+</resources>

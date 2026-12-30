@@ -1,0 +1,85 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_ALL: 15-robolectric-14663667-2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: watch/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install Android tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends aapt apksigner dalvik-exchange zipalign android-framework-res
+      - uses: actions/cache@v6
+        with:
+          path: ~/android-all.jar
+          key: android-all-${{ env.ANDROID_ALL }}
+      - name: Get the Android classes to compile against
+        run: |
+          [ -f ~/android-all.jar ] || curl -fsSL --retry 5 --retry-delay 10 -o ~/android-all.jar \
+            "https://repo1.maven.org/maven2/org/robolectric/android-all/$ANDROID_ALL/android-all-$ANDROID_ALL.jar"
+      - name: Test and build the watch apps
+        working-directory: watch
+        run: npm ci --no-audit --no-fund && npm test && npm run build
+      - name: Test the phone app
+        run: |
+          mkdir "$RUNNER_TEMP/t"
+          javac -nowarn -Xlint:-options --release 8 -encoding UTF-8 -cp ~/android-all.jar -d "$RUNNER_TEMP/t" \
+            android/src/io/github/rampower02/watchcompanion/*.java android/test/CoreTest.java
+          java -cp "$RUNNER_TEMP/t:$HOME/android-all.jar" io.github.rampower02.watchcompanion.CoreTest
+      - name: Build with a throwaway key
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: ANDROID_JAR=~/android-all.jar KEYSTORE_PASS=throwaway-ci-key android/build.sh
+      - name: Build with the release key
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASS" ] || { echo "::error::Add the signing key secrets first: see README"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > android/bip6.keystore
+          ANDROID_JAR=~/android-all.jar android/build.sh
+          rm android/bip6.keystore
+      - name: Keep the release APK
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: WatchCompanion.apk
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --title "Turn2Turn Nav and Camera Control $GITHUB_REF_NAME" --generate-notes \
+            WatchCompanion.apk QR-turn2turn-nav.png QR-camera-control.png
