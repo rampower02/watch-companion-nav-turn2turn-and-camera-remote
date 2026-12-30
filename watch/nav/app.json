@@ -1,7 +1,7 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 20871,
+    "appId": 1145226,
     "appName": "Turn2Turn Nav",
     "appType": "app",
     "version": { "code": 12, "name": "1.6.4" },

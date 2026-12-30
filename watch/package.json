@@ -2,6 +2,6 @@
   "name": "amazfit-watch-apps",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "scripts": { "build": "NODE_USE_ENV_PROXY=1 node build.js", "test": "node test/run.js" },
+  "scripts": { "build": "NODE_USE_ENV_PROXY=1 node build.js", "store": "NODE_USE_ENV_PROXY=1 node build.js store", "test": "node test/run.js" },
   "devDependencies": { "@zeppos/zeus-cli": "1.10.3", "@zeppos/zpm": "3.5.0", "@zeppos/zml": "0.0.38", "jszip": "^3.10.1", "esbuild": "^0.24.0" }
 }

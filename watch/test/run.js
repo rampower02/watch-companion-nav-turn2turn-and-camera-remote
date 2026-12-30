@@ -105,7 +105,7 @@ async function testNav(shots) {
   shot('nav')
   H.reply = { v: 2, same: 1 }; await tick(H)
   assert.deepEqual(H.calls.at(-1).params, { v: 2, icon: icon.iconId })
-  const near = (v, dist) => ({ v, access: 'on', active: true, stop: true, dist, text: long, eta: 'x', iconId: icon.iconId })
+  const near = (v, dist) => ({ v, access: 'on', active: true, stop: true, dist, text: long, eta: '11 min · 3,3 km · 10:30', iconId: icon.iconId })
   H.reply = near(3, '50 m'); await tick(H)
   assert.ok(H.widgets.filter((w) => w.type === 'CIRCLE').every((w) => w.hidden)) // limit gone: no old sign
   H.reply = near(4, '30 m'); await tick(H)
@@ -198,6 +198,7 @@ async function testCamera(shots) {
   shots.push(['camera-video-timer', snap(H)])
   await tick(H)
   assert.equal(H.calls.length, n + 1); assert.equal(texts(H)[0], 'Recording')
+  shots.push(['camera-recording', snap(H)])
   await click(flip); assert.equal(H.calls.length, n + 1) // warns first while recording
   disc(); await settle() // stops at once, without the timer
   assert.equal(H.calls.length, n + 2); assert.equal(texts(H)[0], 'Video saved')
