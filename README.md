@@ -48,9 +48,10 @@ phones and languages may need the adjustments in Watch Companion. Reports are we
 ## Install
 
 1. **Phone app.** Get `WatchCompanion.apk` from [Releases](../../releases), or [build it](#build), and open it on the phone.
-   Google Play Protect may stop it, because apps from outside a store that ask for the two permissions below are treated as
-   risky. On the phone we tried, opening the file a second time once installed it. If it is
-   still refused, install it from a computer with USB debugging on: `adb install WatchCompanion.apk`.
+   If Android only says **"App not installed"**, Google Play Protect has probably blocked it: it can refuse apps opened from a
+   browser, a chat or a file manager when they ask for the two permissions below. Install it from a computer instead, with
+   [adb](https://developer.android.com/tools/adb) and USB debugging on: `adb install WatchCompanion.apk`. This worked on the
+   phone where the normal way was blocked.
 2. Open Watch Companion, read the notice, and turn on **Notification access** (navigation) and **Accessibility** (camera,
    speed limit, opening Maps). If Android blocks them, which is normal for apps installed from a file: try once, then go to
    *App info* > ⋮ (top right) > *Allow restricted settings*, and turn on both again.
