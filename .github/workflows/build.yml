@@ -56,6 +56,13 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASS" ] || { echo "::error::Add the signing key secrets first: see README"; exit 1; }
+          # Pasting can add a line break or spaces around the password.
+          KEYSTORE_PASS=$(printf %s "$KEYSTORE_PASS" | tr -d '\r\n\t' | sed 's/^ *//; s/ *$//')
+          echo "::add-mask::$KEYSTORE_PASS"
+          if printf %s "$KEYSTORE_PASS" | LC_ALL=C grep -q '[^ -~]'; then
+            echo "::error::The password has accented or special characters, which the signing tool rejects: make a new key with android/new-key.sh"; exit 1
+          fi
+          export KEYSTORE_PASS
           echo "$KEYSTORE_BASE64" | base64 -d > android/bip6.keystore
           ANDROID_JAR=~/android-all.jar android/build.sh
           rm android/bip6.keystore

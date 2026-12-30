@@ -12,6 +12,10 @@ if [ -z "${KEYSTORE_PASS:-}" ]; then
   [ "$KEYSTORE_PASS" = "$again" ] || { echo "The passwords differ."; exit 1; }
 fi
 [ "${#KEYSTORE_PASS}" -ge 12 ] || { echo "Too short."; exit 1; }
+# Android's signing tool rejects anything else, such as accented letters.
+if printf %s "$KEYSTORE_PASS" | LC_ALL=C grep -q '[^ -~]'; then
+  echo "Use only unaccented letters, digits and symbols like ! # % - _ (no à, é, €, £)."; exit 1
+fi
 export KEYSTORE_PASS
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 printf '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=Watch Companion\n' > "$tmp/req.cnf"
