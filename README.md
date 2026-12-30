@@ -97,7 +97,8 @@ key, so back it up and never commit it. To install a build over one signed with 
 
 ### Releases
 
-Run `android/new-key.sh` once on your own computer and add the two secrets it describes to GitHub. Then:
+Run `bash android/new-key.sh` once on your own computer (on Windows, in Ubuntu/WSL or Git Bash): it creates the key and copies the
+two secrets for you to paste on GitHub. To test them, use **Actions > Build > Run workflow**. Then:
 
 ```sh
 git tag v1.6.5 && git push origin v1.6.5
