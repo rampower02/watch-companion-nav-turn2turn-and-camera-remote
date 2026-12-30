@@ -14,3 +14,5 @@ bip6-source.zip
 *.p12
 *.pem
 bip6*.zip
+# Windows shortcuts contain the user name and folder paths
+*.lnk

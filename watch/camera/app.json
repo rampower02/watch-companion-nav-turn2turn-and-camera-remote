@@ -4,7 +4,7 @@
     "appId": 1145225,
     "appName": "Camera Control",
     "appType": "app",
-    "version": { "code": 12, "name": "1.6.4" },
+    "version": { "code": 13, "name": "1.6.5" },
     "icon": "icon.png",
     "vender": "rampower02",
     "description": "Remote control for your phone camera. Needs an Android phone with the free Watch Companion app."

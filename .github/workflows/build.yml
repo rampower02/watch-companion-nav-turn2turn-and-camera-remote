@@ -4,6 +4,7 @@ on:
     branches: [main]
     tags: ['v*', 'V*']
   pull_request:
+  workflow_dispatch: # "Run workflow" button: signs with the release key, without making a release
 
 permissions:
   contents: read
@@ -47,27 +48,22 @@ jobs:
             android/src/io/github/rampower02/watchcompanion/*.java android/test/CoreTest.java
           java -cp "$RUNNER_TEMP/t:$HOME/android-all.jar" io.github.rampower02.watchcompanion.CoreTest
       - name: Build with a throwaway key
-        if: "!startsWith(github.ref, 'refs/tags/')"
+        if: "!startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch'"
         run: ANDROID_JAR=~/android-all.jar KEYSTORE_PASS=throwaway-ci-key android/build.sh
-      - name: Build with the release key
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Check the signing key
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: android/check-key.sh "$RUNNER_TEMP/pass"
+      - name: Build with the release key
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         run: |
-          [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASS" ] || { echo "::error::Add the signing key secrets first: see README"; exit 1; }
-          # Pasting can add a line break or spaces around the password.
-          KEYSTORE_PASS=$(printf %s "$KEYSTORE_PASS" | tr -d '\r\n\t' | sed 's/^ *//; s/ *$//')
-          echo "::add-mask::$KEYSTORE_PASS"
-          if printf %s "$KEYSTORE_PASS" | LC_ALL=C grep -q '[^ -~]'; then
-            echo "::error::The password has accented or special characters, which the signing tool rejects: make a new key with android/new-key.sh"; exit 1
-          fi
-          export KEYSTORE_PASS
-          echo "$KEYSTORE_BASE64" | base64 -d > android/bip6.keystore
-          ANDROID_JAR=~/android-all.jar android/build.sh
-          rm android/bip6.keystore
+          KEYSTORE_PASS=$(cat "$RUNNER_TEMP/pass") ANDROID_JAR=~/android-all.jar android/build.sh
+          rm android/bip6.keystore "$RUNNER_TEMP/pass"
+          apksigner verify --print-certs WatchCompanion.apk | grep -E "DN|SHA-256"
       - name: Keep the release APK
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: apk
