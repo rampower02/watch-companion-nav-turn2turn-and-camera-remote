@@ -49,15 +49,20 @@ phones and languages may need the adjustments in Watch Companion. Reports are we
 
 1. **Phone app.** Get `WatchCompanion.apk` from [Releases](../../releases), or [build it](#build), and open it on the phone.
    Google Play Protect may stop it, because apps from outside a store that ask for the two permissions below are treated as
-   risky. On the phone we tried, opening the file a second time installed it.
+   risky. On the phone we tried, opening the file a second time once installed it. If it is
+   still refused, install it from a computer with USB debugging on: `adb install WatchCompanion.apk`.
 2. Open Watch Companion, read the notice, and turn on **Notification access** (navigation) and **Accessibility** (camera,
    speed limit, opening Maps). If Android blocks them, which is normal for apps installed from a file: try once, then go to
    *App info* > ⋮ (top right) > *Allow restricted settings*, and turn on both again.
 3. In *App info* > *Battery*, allow background activity for both Watch Companion and Zepp.
-4. **Watch apps.** In Zepp: *Profile* > *Settings* > *About*, tap the Zepp icon 7 times to turn on developer mode.
-5. In Watch Companion press **Install Turn2Turn Nav** and **Install Camera Control**. If Zepp does not open, use *Scan* in
-   Zepp's developer mode and pick `QR-turn2turn-nav.png`, then `QR-camera-control.png`, from the gallery (or scan them from
-   another screen). Keep Watch Companion open: it provides the files.
+4. **Watch apps.** Installing them from here needs Zepp's developer mode. Turn it on once: in Zepp, open *Profile* > *Settings* >
+   *About* and tap the Zepp icon 7 times.
+5. Save `QR-turn2turn-nav.png` and `QR-camera-control.png` from [Releases](../../releases) to the phone.
+6. Open Watch Companion and keep it open: it provides the files. Then in Zepp go to *Profile* > *Settings* > *Developer mode* >
+   **+** (top right) > *Scan*, and choose the first QR picture from the gallery. Repeat with the second. You can also scan them
+   from another screen.
+
+On some phones the two **Install** buttons in Watch Companion do step 6 without the QR codes.
 
 > [!IMPORTANT]
 > The watch apps are *preview* builds, the only kind Zepp's developer mode accepts. They carry a 2-day limit from the moment
@@ -101,7 +106,7 @@ Run `bash android/new-key.sh` once on your own computer (on Windows, in Ubuntu/W
 two secrets for you to paste on GitHub. To test them, use **Actions > Build > Run workflow**. Then:
 
 ```sh
-git tag v1.6.5 && git push origin v1.6.5
+git tag v1.6.6 && git push origin v1.6.6
 ```
 
 GitHub builds and signs the APK and prepares a **draft** release to review and publish. Raise the version in

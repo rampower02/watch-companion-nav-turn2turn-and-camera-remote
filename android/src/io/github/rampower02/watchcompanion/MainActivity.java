@@ -108,8 +108,16 @@ public class MainActivity extends Activity {
                 .putExtra(Settings.EXTRA_APP_PACKAGE, "com.google.android.apps.maps"));
 
         heading("2. Install on the watch");
-        body("If these buttons do not open Zepp, scan the two QR codes from Zepp's developer mode. "
-                + "Keep this app open while installing.");
+        body("Installed them from the Zepp store? Skip this section.\n\n"
+                + "Otherwise use the QR codes. This needs Zepp's developer mode, once:\n\n"
+                + "1. Tap \"Get the QR codes\" and save both QR pictures to this phone.\n"
+                + "2. In Zepp, open Profile > Settings > About and tap the Zepp icon 7 times. This turns on developer mode.\n"
+                + "3. Go back to Settings and open Developer mode.\n"
+                + "4. Tap + at the top right, then Scan, and choose the Turn2Turn Nav picture from the gallery.\n"
+                + "5. Do the same with the Camera Control picture.\n\n"
+                + "Keep Watch Companion open while installing: it provides the files.");
+        link("Get the QR codes", new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE + "/releases/latest")));
+        body("On some phones these buttons do the same without the QR codes. Developer mode must be on.");
         link("Install Turn2Turn Nav", install("nav"));
         link("Install Camera Control", install("camera"));
 
