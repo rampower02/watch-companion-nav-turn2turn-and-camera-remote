@@ -84,5 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Publishing a draft creates its tag, which starts this again: nothing left to do then.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "This release already exists."; exit 0; fi
           gh release create "$GITHUB_REF_NAME" --draft --title "Turn2Turn Nav and Camera Control $GITHUB_REF_NAME" --generate-notes \
             WatchCompanion.apk QR-turn2turn-nav.png QR-camera-control.png
